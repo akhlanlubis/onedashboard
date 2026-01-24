@@ -208,58 +208,58 @@ Buat relasi antara model
 
 1. Model Vote
 
-    public function user()
-    {
-        return $this->belongsTo(User::class);
-    }
+        public function user()
+        {
+            return $this->belongsTo(User::class);
+        }
 
-    public function employee()
-    {
-        return $this->belongsTo(Employee::class, 'employee_id', 'ID');
-    }
+        public function employee()
+        {
+            return $this->belongsTo(Employee::class, 'employee_id', 'ID');
+        }
 
-    public function category()
-    {
-        return $this->belongsTo(Category::class);
-    }
+        public function category()
+        {
+            return $this->belongsTo(Category::class);
+        }
 
-    public function voter()
-    {
-        return $this->belongsTo(User::class, 'user_id');
-    }
+        public function voter()
+        {
+            return $this->belongsTo(User::class, 'user_id');
+        }
 
-    public function selectedUser()
-    {
-        return $this->belongsTo(User::class, 'employee_id');
-    }
+        public function selectedUser()
+        {
+            return $this->belongsTo(User::class, 'employee_id');
+        }
 
 2. Model Category
 
-    public function setNikAttribute($value)
-    {
-        $this->attributes['nik'] = json_encode($value);
-    }
+        public function setNikAttribute($value)
+        {
+            $this->attributes['nik'] = json_encode($value);
+        }
 
-    public function votes()
-    {
-        return $this->hasMany(Vote::class);
-    }
+        public function votes()
+        {
+            return $this->hasMany(Vote::class);
+        }
 
 3. Model User
 
-    public function votes()
-    {
-        return $this->hasMany(Vote::class, 'employee_id', 'id');
-    }
+        public function votes()
+        {
+            return $this->hasMany(Vote::class, 'employee_id', 'id');
+        }
 
-    public function selectedUser()
-    {
-        return $this->belongsTo(User::class, 'employee_id');
-    }
+        public function selectedUser()
+        {
+            return $this->belongsTo(User::class, 'employee_id');
+        }
 
 4. Model Employee
 
-    public function votes()
-    {
-        return $this->hasMany(Vote::class);
-    }
+        public function votes()
+        {
+            return $this->hasMany(Vote::class);
+        }
