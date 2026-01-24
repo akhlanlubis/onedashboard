@@ -1551,28 +1551,6 @@ class DashboardController extends Controller
         ]);
     }
 
-
-    // public function reportresult(Category $category)
-    // {
-    //     $nikList = $category->nik ?? [];
-    //     $users = User::with('employee')
-    //         ->whereIn('nik', $nikList)
-    //         ->select('*')
-    //         ->selectSub(function ($q) use ($category) {
-    //             $q->from('votes')
-    //                 ->selectRaw('count(*)')
-    //                 ->whereColumn('votes.employee_id', 'users.id')
-    //                 ->where('category_id', $category->id);
-    //         }, 'total_vote')
-    //         ->orderByDesc('total_vote')
-    //         ->get();
-
-    //     return view('dashboard.vote.result', [
-    //         'category' => $category,
-    //         'users' => $users
-    //     ]);
-    // }
-
     public function reportresult(Category $category)
     {
         $nikList = $category->nik ?? [];
@@ -1597,9 +1575,7 @@ class DashboardController extends Controller
                     ->where('category_id', $category->id);
             }, 'total_vote')
             ->orderByDesc('total_vote')
-            ->first(); // 🔥 HANYA 1
-
-        // return view('dashboard.vote.result', compact('category', 'topWinner'));
+            ->first(); 
 
         return view('dashboard.vote.result', [
             'category' => $category,
@@ -1607,8 +1583,6 @@ class DashboardController extends Controller
             'topWinner' => $topWinner
         ]);
     }
-
-
 
     //End Voting
 
