@@ -16,7 +16,6 @@ return new class extends Migration
             $table->foreignId('user_id')->constrained('users')->cascadeOnDelete();
             $table->foreignId('employee_id')->constrained('employees')->cascadeOnDelete();
             $table->foreignIdFor('category_id')->constrained('categories')->cascadeOnDelete();
-            // $table->foreignIdFor(Category::class())->constrained('categories')->cascadeOnDelete();
             $table->unique(['user_id', 'category_id']);
             $table->timestamps();
         });
