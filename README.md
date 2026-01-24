@@ -3,51 +3,56 @@
 
 ## Blade
 Lokasi dashboard\vote
-// halaman daftar kategori
+### halaman daftar kategori
 index
 
-// daftar nominasi dari setiap kategori
+### daftar nominasi dari setiap kategori
 show
 
-// halaman report
+### halaman report
 report
 
-//  hasil voting dari setiap kategori
+###  hasil voting dari setiap kategori
 reult
+
+## Migration
+
+votes
+categories
 
 ## Pada DashboardController
 Menambahkan beberapa public function seperti
 
-// Menampilkan halaman daftar kategori
+### Menampilkan halaman daftar kategori
 indexvote
 
-// Menampilkan daftar nominasi dari setiap kategori
+### Menampilkan daftar nominasi dari setiap kategori
 showvote
 
-// Menyimpan voting
+### Menyimpan voting
 storevote
 
-// Menampilkan halaman report
+### Menampilkan halaman report
 reportvote
 
-// Menampilkan hasil voting dari setiap kategori
+### Menampilkan hasil voting dari setiap kategori
 reportresult
 
 ## Pada Web
 Menambahkan beberapa route
-// Menampilkan halaman daftar kategori
+### Menampilkan halaman daftar kategori
 Route::get('/vote', [DashboardController::class, 'indexvote'])->name('vote.index');
 
-// Menampilkan daftar nominasi dari setiap kategori
+### Menampilkan daftar nominasi dari setiap kategori
 Route::get('/vote/{category}', [DashboardController::class, 'showvote'])->name('vote.show');
 
-// Menyimpan voting
+### Menyimpan voting
 Route::post('/vote', [DashboardController::class, 'storevote'])->name('vote.store');
 
-// Menampilkan halaman report
+### Menampilkan halaman report
 Route::get('/reportvoting', [DashboardController::class, 'reportvote'])->name('vote.report');
 
-// Menampilkan hasil voting dari setiap kategori
+### Menampilkan hasil voting dari setiap kategori
 Route::get('/reportvoting/{category}', [DashboardController::class, 'reportresult'])->name('vote.result');
 
 ## Relasi Model
