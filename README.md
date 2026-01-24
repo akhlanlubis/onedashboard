@@ -173,10 +173,22 @@ Menambahkan beberapa public function seperti: (Line 1454 - 1576)
                 }, 'total_vote')
                 ->orderByDesc('total_vote')
                 ->get();
+            $topWinner = User::with('employee')
+                ->whereIn('nik', $nikList)
+                ->select('*')
+                ->selectSub(function ($q) use ($category) {
+                    $q->from('votes')
+                        ->selectRaw('count(*)')
+                        ->whereColumn('votes.employee_id', 'users.id')
+                        ->where('category_id', $category->id);
+                }, 'total_vote')
+                ->orderByDesc('total_vote')
+                ->first(); 
 
             return view('dashboard.vote.result', [
                 'category' => $category,
-                'users' => $users
+                'users' => $users,
+                'topWinner' => $topWinner
             ]);
         }
 

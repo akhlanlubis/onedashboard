@@ -96,8 +96,6 @@
                     role="tab" aria-controls="nav-home" aria-selected="true">Jumlah Voting Karywan</button>
                 <button class="nav-link" id="nav-profile-tab" data-bs-toggle="tab" data-bs-target="#nav-profile"
                     type="button" role="tab" aria-controls="nav-profile" aria-selected="false">Hasil Voting</button>
-                {{-- <button class="nav-link" id="nav-contact-tab" data-bs-toggle="tab" data-bs-target="#nav-contact" type="button" role="tab" aria-controls="nav-contact" aria-selected="false">Contact</button>
-    <button class="nav-link" id="nav-disabled-tab" data-bs-toggle="tab" data-bs-target="#nav-disabled" type="button" role="tab" aria-controls="nav-disabled" aria-selected="false" disabled>Disabled</button> --}}
             </div>
         </nav>
         <div class="tab-content" id="nav-tabContent">
@@ -262,19 +260,9 @@
                             </div>
                         @endforeach
                     </div>
-
-
                 </div>
             </div>
-            {{-- <div class="tab-pane fade" id="nav-contact" role="tabpanel" aria-labelledby="nav-contact-tab" tabindex="0">...</div>
-  <div class="tab-pane fade" id="nav-disabled" role="tabpanel" aria-labelledby="nav-disabled-tab" tabindex="0">...</div> --}}
         </div>
-
-
-
-
-
-
 
     </div>
     </main>
@@ -292,7 +280,17 @@
     <script src="https://cdn.datatables.net/buttons/2.2.2/js/dataTables.buttons.min.js"></script>
     <script type="module" src="{{ asset('assets/js/app.js') }}"></script>
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+    const params = new URLSearchParams(window.location.search);
+const tab = params.get('tab');
 
+if (tab === 'profile') {
+    new bootstrap.Tab(
+        document.querySelector('#nav-profile-tab')
+    ).show();
+}
+
+</script>
     <script>
         $(document).ready(function() {
             const table = $('#alternative-pagination').DataTable({

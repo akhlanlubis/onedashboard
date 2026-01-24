@@ -35,7 +35,9 @@
     <div id="layout-wrapper">
         <div class="container-fluid py-4">
             <div class="mb-3">
-                <a href="{{ route('vote.report') }}" class="btn btn-outline-secondary btn-xl">
+<a href="{{ route('vote.report', ['tab' => 'profile']) }}"
+   class="btn btn-outline-secondary btn-xl">
+
                     ← Kembali
                 </a>
             </div>
