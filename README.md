@@ -1,5 +1,12 @@
 # Halaman Vote
 
+1. Buat M
+
+
+
+
+
+
 
 ## Blade
 Lokasi dashboard\vote
@@ -57,6 +64,7 @@ Route::get('/reportvoting/{category}', [DashboardController::class, 'reportresul
 
 ## Relasi Model
 Model Vote
+
     public function user()
     {
         return $this->belongsTo(User::class);
@@ -85,6 +93,7 @@ Model Vote
     }
 
 Model Category
+
     public function setNikAttribute($value)
     {
         $this->attributes['nik'] = json_encode($value);
@@ -96,6 +105,7 @@ Model Category
     }
 
 Model User
+
     public function votes()
     {
         return $this->hasMany(Vote::class, 'employee_id', 'id');
@@ -107,6 +117,7 @@ Model User
     }
 
 Model Employee
+
     public function votes()
     {
         return $this->hasMany(Vote::class);
