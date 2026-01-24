@@ -185,23 +185,23 @@ Menambahkan beberapa public function seperti: (Line 1454 - 1576)
 Menambahkan beberapa route, seperti: (Line 159-167)
 1. Menampilkan halaman daftar kategori
 
-    Route::get('/vote', [DashboardController::class, 'indexvote'])->name('vote.index');
+        Route::get('/vote', [DashboardController::class, 'indexvote'])->name('vote.index'); 
 
 2. Menampilkan daftar nominasi dari setiap kategori
 
-    Route::get('/vote/{category}', [DashboardController::class, 'showvote'])->name('vote.show');
+        Route::get('/vote/{category}', [DashboardController::class, 'showvote'])->name('vote.show');
 
 3. Menyimpan voting
 
-    Route::post('/vote', [DashboardController::class, 'storevote'])->name('vote.store');
+        Route::post('/vote', [DashboardController::class, 'storevote'])->name('vote.store');
 
 4. Menampilkan halaman report
 
-    Route::get('/reportvoting', [DashboardController::class, 'reportvote'])->name('vote.report');
+        Route::get('/reportvoting', [DashboardController::class, 'reportvote'])->name('vote.report');
 
 5. Menampilkan hasil voting dari setiap kategori
 
-    Route::get('/reportvoting/{category}', [DashboardController::class, 'reportresult'])->name('vote.result');
+        Route::get('/reportvoting/{category}', [DashboardController::class, 'reportresult'])->name('vote.result');
 
 ## Relasi Model
 Buat relasi antara model
