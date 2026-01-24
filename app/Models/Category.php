@@ -13,10 +13,10 @@ class Category extends Model
         return $value ? json_decode($value, true) : [];
     }
 
-    public function setNikAttribute($value)
-    {
-        $this->attributes['nik'] = json_encode($value);
-    }
+    // public function setNikAttribute($value)
+    // {
+    //     $this->attributes['nik'] = json_encode($value);
+    // }
 
     public function votes()
     {

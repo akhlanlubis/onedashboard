@@ -1455,6 +1455,7 @@ class DashboardController extends Controller
     public function indexvote()
     {
         $categories = Category::all();
+        
         return view('dashboard.vote.index', compact('categories'));
     }
 

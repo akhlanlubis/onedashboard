@@ -135,6 +135,14 @@
             </li>
 
             <li class="pe-slide pe-has-sub">
+                <a href="{{ route('vote.index') }}" class="pe-nav-link">
+                    <i class="bi bi-hand-thumbs-up"></i>
+                    <span class="pe-nav-content">Voting</span>
+                </a>
+            </li>
+
+
+            <li class="pe-slide pe-has-sub">
                 <a href="{{ route('ticketing.index') }}" class="pe-nav-link">
                     <i class="bi bi-receipt pe-nav-icon"></i>
                     <span class="pe-nav-content">Ticketing</span>
