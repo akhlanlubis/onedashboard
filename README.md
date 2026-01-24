@@ -46,130 +46,140 @@ Menambahkan beberapa public function seperti: (Line 1454 - 1576)
 
 1. Menampilkan halaman daftar kategori
 
-    public function indexvote()
-    {
-        $categories = Category::all();
-        return view('dashboard.vote.index', compact('categories'));
-    }
+
+        public function indexvote()
+        {
+            $categories = Category::all();
+            return view('dashboard.vote.index', compact('categories'));
+        }
+
 
 2. Menampilkan daftar nominasi dari setiap kategori
 
-    public function showvote(Category $category)
-    {
-        $nikList = $category->nik ?? [];
-        $users = User::with('employee')
-            ->whereIn('nik', $nikList)
-            ->get();
-        $hasVoted = Vote::where('user_id', Auth::id())
-            ->where('category_id', $category->id)
-            ->exists();
-        $selectedEmployeeId = Vote::where('user_id', Auth::id())
-            ->where('category_id', $category->id)
-            ->value('employee_id');
-        $selectedVote = Vote::query()
-            ->with('selectedUser')
-            ->where('user_id', Auth::id())
-            ->where('category_id', $category->id)
-            ->first();
 
-        return view('dashboard.vote.show', [
-            'category' => $category,
-            'users' => $users,
-            'hasVoted' => $hasVoted,
-            'selectedEmployeeId' => $selectedEmployeeId,
-            'selectedVote' => $selectedVote
-        ]);
-    }
+        public function showvote(Category $category)
+        {
+            $nikList = $category->nik ?? [];
+            $users = User::with('employee')
+                ->whereIn('nik', $nikList)
+                ->get();
+            $hasVoted = Vote::where('user_id', Auth::id())
+                ->where('category_id', $category->id)
+                ->exists();
+            $selectedEmployeeId = Vote::where('user_id', Auth::id())
+                ->where('category_id', $category->id)
+                ->value('employee_id');
+            $selectedVote = Vote::query()
+                ->with('selectedUser')
+                ->where('user_id', Auth::id())
+                ->where('category_id', $category->id)
+                ->first();
+
+            return view('dashboard.vote.show', [
+                'category' => $category,
+                'users' => $users,
+                'hasVoted' => $hasVoted,
+                'selectedEmployeeId' => $selectedEmployeeId,
+                'selectedVote' => $selectedVote
+            ]);
+        }
+
 
 3. Menyimpan voting
 
-    public function storevote(Request $request)
-    {
-        $request->validate([
-            'category_id' => 'required|exists:categories,id',
-            'employee_id' => 'required|exists:users,id',
-        ]);
-        $userId = Auth::id();
-        $vote = Vote::where('user_id', $userId)
-            ->where('category_id', $request->category_id)
-            ->first();
-        $employee = User::find($request->employee_id);
-        if (!$employee) {
-            return back()->with('error', 'Kandidat tidak valid.');
+
+        public function storevote(Request $request)
+        {
+            $request->validate([
+                'category_id' => 'required|exists:categories,id',
+                'employee_id' => 'required|exists:users,id',
+            ]);
+            $userId = Auth::id();
+            $vote = Vote::where('user_id', $userId)
+                ->where('category_id', $request->category_id)
+                ->first();
+            $employee = User::find($request->employee_id);
+            if (!$employee) {
+                return back()->with('error', 'Kandidat tidak valid.');
+            }
+
+            DB::transaction(function () use ($vote, $userId, $request, $employee) {
+                if ($vote) {
+                    $vote->update([
+                        'employee_id' => $employee->id,
+                    ]);
+                } else {
+                    Vote::create([
+                        'user_id' => $userId,
+                        'employee_id' => $employee->id,
+                        'category_id' => $request->category_id,
+                    ]);
+                }
+            });
+
+            return redirect()
+                ->route('vote.show', $request->category_id)
+                ->with('success', 'Vote berhasil disimpan.');
         }
 
-        DB::transaction(function () use ($vote, $userId, $request, $employee) {
-            if ($vote) {
-                $vote->update([
-                    'employee_id' => $employee->id,
-                ]);
-            } else {
-                Vote::create([
-                    'user_id' => $userId,
-                    'employee_id' => $employee->id,
-                    'category_id' => $request->category_id,
-                ]);
-            }
-        });
-
-        return redirect()
-            ->route('vote.show', $request->category_id)
-            ->with('success', 'Vote berhasil disimpan.');
-    }
 
 4. Menampilkan halaman report
 
-    public function reportvote()
-    {
-        $categories = Category::all();
-        $totalKategori = $categories->count();
-        $report = User::join('employees', 'employees.user_id', '=', 'users.id')
-            ->leftJoin('votes', 'users.id', '=', 'votes.user_id')
-            ->where('employees.AKTIF', 'Y')
-            ->where('employees.BKNKARYAWAN', 'N')
-            ->select(
-                'users.id',
-                'users.name',
-                'users.nik',
-                DB::raw('COUNT(votes.id) as total_vote')
-            )
-            ->groupBy('users.id', 'users.name', 'users.nik')
-            ->orderByDesc('total_vote')
-            ->get();
-        $votesByUser = Vote::select('user_id', 'category_id')
-            ->get()
-            ->groupBy('user_id');
 
-        return view('dashboard.vote.report', [
-            'categories' => $categories,
-            'totalKategori' => $totalKategori,
-            'report' => $report,
-            'votesByUser' => $votesByUser,
-        ]);
-    }
+        public function reportvote()
+        {
+            $categories = Category::all();
+            $totalKategori = $categories->count();
+            $report = User::join('employees', 'employees.user_id', '=', 'users.id')
+                ->leftJoin('votes', 'users.id', '=', 'votes.user_id')
+                ->where('employees.AKTIF', 'Y')
+                ->where('employees.BKNKARYAWAN', 'N')
+                ->select(
+                    'users.id',
+                    'users.name',
+                    'users.nik',
+                    DB::raw('COUNT(votes.id) as total_vote')
+                )
+                ->groupBy('users.id', 'users.name', 'users.nik')
+                ->orderByDesc('total_vote')
+                ->get();
+            $votesByUser = Vote::select('user_id', 'category_id')
+                ->get()
+                ->groupBy('user_id');
+
+            return view('dashboard.vote.report', [
+                'categories' => $categories,
+                'totalKategori' => $totalKategori,
+                'report' => $report,
+                'votesByUser' => $votesByUser,
+            ]);
+        }
+
 
 5. Menampilkan hasil voting dari setiap kategori
 
-    public function reportresult(Category $category)
-    {
-        $nikList = $category->nik ?? [];
-        $users = User::with('employee')
-            ->whereIn('nik', $nikList)
-            ->select('*')
-            ->selectSub(function ($q) use ($category) {
-                $q->from('votes')
-                    ->selectRaw('count(*)')
-                    ->whereColumn('votes.employee_id', 'users.id')
-                    ->where('category_id', $category->id);
-            }, 'total_vote')
-            ->orderByDesc('total_vote')
-            ->get();
 
-        return view('dashboard.vote.result', [
-            'category' => $category,
-            'users' => $users
-        ]);
-    }
+        public function reportresult(Category $category)
+        {
+            $nikList = $category->nik ?? [];
+            $users = User::with('employee')
+                ->whereIn('nik', $nikList)
+                ->select('*')
+                ->selectSub(function ($q) use ($category) {
+                    $q->from('votes')
+                        ->selectRaw('count(*)')
+                        ->whereColumn('votes.employee_id', 'users.id')
+                        ->where('category_id', $category->id);
+                }, 'total_vote')
+                ->orderByDesc('total_vote')
+                ->get();
+
+            return view('dashboard.vote.result', [
+                'category' => $category,
+                'users' => $users
+            ]);
+        }
+
 
 ## Pada web.php
 Menambahkan beberapa route, seperti: (Line 159-167)
