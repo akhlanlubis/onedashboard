@@ -4,16 +4,20 @@
 ## Blade
 Tambahkan blade dilokasi : dashboard\vote
 1. Halaman daftar kategori
-index.blade.php
+
+    index.blade.php
 
 2. Halaman daftar nominasi dari setiap kategori
-show.blade.php
+
+    show.blade.php
 
 3. Halaman report
-report.blade.php
+
+    report.blade.php
 
 4. Halaman hasil voting dari setiap kategori
-reult.blade.php
+
+    result.blade.php
 
 ## Migration
 Buat 2 Migrasi, yaitu:
