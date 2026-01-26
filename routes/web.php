@@ -172,21 +172,17 @@ Route::middleware('auth')->group(function () {
         Route::get('/spk/{id}', [DashboardController::class, 'showspk'])->name('workorder.show');
         Route::put('/spk/{workorder}', [DashboardController::class, 'updatespk'])->name('workorder.update');
         Route::delete('/spk/{workorder}', [DashboardController::class, 'destroyspk'])->name('workorder.destroy');
-
         Route::get('/iboxhrd', [DashboardController::class, 'inboxhrd'])->name('workorder.inboxhrd');
         Route::put('/spk/{id}/approve', [DashboardController::class, 'approve'])
             ->name('workorder.approve');
-
         Route::put('/spk/{id}/reject', [DashboardController::class, 'reject'])
             ->name('workorder.reject');
-
         Route::get('/dashboard', [DashboardController::class, 'inboxspk'])->name('dashboard.inboxspk');
 
 
         // Attendance Management
         Route::get('/attendance', [DashboardController::class, 'indexAttendance'])->name('attendance.index');
         Route::get('/attendance/detailattendance', [DashboardController::class, 'detailAttendance'])->name('attendance.detailattendance');
-
         Route::get('/attendance_management/{id}', [DashboardController::class, 'showAttendance'])->name('attendance_management.show');
 
         // Core Module

@@ -1455,7 +1455,7 @@ class DashboardController extends Controller
     public function indexvote()
     {
         $categories = Category::all();
-        
+
         return view('dashboard.vote.index', compact('categories'));
     }
 
@@ -1576,7 +1576,7 @@ class DashboardController extends Controller
                     ->where('category_id', $category->id);
             }, 'total_vote')
             ->orderByDesc('total_vote')
-            ->first(); 
+            ->first();
 
         return view('dashboard.vote.result', [
             'category' => $category,
@@ -1587,19 +1587,10 @@ class DashboardController extends Controller
 
     //End Voting
 
-
-
-
-
-
-
-
     // SPK
     public function indexspk()
     {
         $userId = Auth::id();
-
-        // ambil SPK beserta sender dan receivers
         $workorders = WorkOrder::with(['sender.division', 'approver', 'receivers.user'])
             ->where('sender_id', $userId)
             ->latest()
@@ -1616,6 +1607,8 @@ class DashboardController extends Controller
     public function storespk(Request $request)
     {
         $request->validate([
+            'start_date' => 'required|date',
+            'end_date' => 'required|date|after_or_equal:start_date',
             'receiver_ids' => 'required|array',
             'receiver_ids.*' => 'exists:users,id',
             'subject' => 'required|string|max:255',
@@ -1632,6 +1625,8 @@ class DashboardController extends Controller
 
         // Buat SPK
         $workorder = WorkOrder::create([
+            'start_date' => $request->start_date,
+            'end_date' => $request->end_date,
             'sender_id' => Auth::id(),
             'approver_id' => $approver->id,
             'subject' => $request->subject,
@@ -1690,10 +1685,11 @@ class DashboardController extends Controller
         ]);
     }
 
-
     public function updatespk(Request $request, WorkOrder $workorder)
     {
         $request->validate([
+            'start_date' => 'required|date',
+            'end_date' => 'required|date|after_or_equal:start_date',
             'receiver_row_id' => 'required|exists:receivers,id',
             'receiver_id' => 'required|exists:users,id',
             'subject' => 'required|string|max:255',
@@ -1703,6 +1699,8 @@ class DashboardController extends Controller
 
         // update SPK (TANPA receiver_id)
         $workorder->update([
+            'start_date' => $request->start_date,
+            'end_date' => $request->end_date,
             'subject' => $request->subject,
             'description' => $request->description,
             'number' => $request->number,
@@ -1769,33 +1767,7 @@ class DashboardController extends Controller
 
         return redirect()->back()->with('success', 'SPK berhasil ditolak.');
     }
-
-
-
-
-
-
-
-
-
-
-
-
-
-
     // End SPK
-
-
-
-
-
-
-
-
-
-
-
-
 
     // Start Leave & Permissions
     public function indexLeave()
@@ -2228,7 +2200,6 @@ class DashboardController extends Controller
 
     public function detailAttendance(Request $request)
     {
-        // filter tanggal
         if ($request->filled('from_date') && $request->filled('to_date')) {
             $tanggalFilter = $request->from_date;
             $query = DailyAttendance::whereBetween('tanggal', [
@@ -2266,15 +2237,6 @@ class DashboardController extends Controller
             0
         );
 
-        // $tidakHadir = Employee::with('user')
-        //     ->where('AKTIF', 'Y')
-        //     ->where('BKNKARYAWAN', 'N')
-        //     ->whereDoesntHave('dailyAttendances', function ($q) use ($tanggalFilter) {
-        //         $q->whereDate('tanggal', $tanggalFilter)
-        //             ->whereNotNull('jammasuk');
-        //     })
-        //     ->get();
-
         $tidakHadir = Employee::query()
             ->select(
                 'employees.id',
@@ -2292,11 +2254,6 @@ class DashboardController extends Controller
             ->where('employees.BKNKARYAWAN', 'N')
             ->whereNull('da.id')
             ->get();
-
-
-
-
-
 
         $activeTab = $request->get('tab', 'hadir');
 

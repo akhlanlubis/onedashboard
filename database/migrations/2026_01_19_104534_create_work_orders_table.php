@@ -18,6 +18,8 @@ return new class extends Migration
             $table->string('number')->unique();
             $table->string('subject');
             $table->string('description');
+            $table->date('start_date');
+            $table->date('end_date');
             $table->enum('status', ['draft', 'approved', 'rejected'])->default('draft');
             $table->timestamps();
         });

@@ -129,7 +129,6 @@
             @endif
             {{-- End WLA --}}
 
-
             <li class="pe-menu-title">
                 Applications
             </li>
@@ -141,15 +140,12 @@
                 </a>
             </li>
 
-
             <li class="pe-slide pe-has-sub">
                 <a href="{{ route('ticketing.index') }}" class="pe-nav-link">
                     <i class="bi bi-receipt pe-nav-icon"></i>
                     <span class="pe-nav-content">Ticketing</span>
                 </a>
             </li>
-
-
 
             <li class="pe-slide pe-has-sub">
                 <a href="{{ route('leave_request.index') }}" class="pe-nav-link">

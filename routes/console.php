@@ -21,3 +21,5 @@ Schedule::command('wla:generate')
     ->withoutOverlapping()
     // ->onOneServer()
     ->appendOutputTo(storage_path('logs/daily-tasks.log'));
+
+// php artisan schedule:list -> melihat daftar commend

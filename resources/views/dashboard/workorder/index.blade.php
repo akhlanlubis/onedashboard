@@ -64,7 +64,6 @@
                                         @csrf
                                         <div class="row g-3">
                                             <div class="col-md-12">
-                                                {{-- <input type="hidden" name="sender_id" value="{{ Auth::id() }}"> --}}
                                                 <div class="mb-3">
                                                     <select name="receiver_ids[]" class="form-select receiver-id" multiple
                                                         required>
@@ -81,6 +80,17 @@
                                                     <input name="subject" type="text" class="form-control"
                                                         placeholder="Masukkkan judul SPK">
                                                 </div>
+                                            <div class="row mb-3">
+                                                <div class="col">
+                                                    <label class="fw-bold mb-1">Dari</label>
+                                                    <input type="date" name="start_date" class="form-control" required>
+                                                </div>
+
+                                                <div class="col">
+                                                    <label class="fw-bold mb-1">Sampai</label>
+                                                    <input type="date" name="end_date" class="form-control" required>
+                                                </div>
+</div>  
                                                 <div class="mb-3">
                                                     <label class="fw-bold mb-1">Keterangan</label>
                                                     <textarea name="description" class="form-control" rows="5" placeholder="Tulis keterangan..."></textarea>
@@ -154,10 +164,8 @@
                                                     <i class="bi bi-pencil-square"></i>
                                                 </button>
 
-
-                                                
-                                                <form action="{{ route('workorder.destroy', $workorder->id) }}" method="POST"
-                                                    class="d-inline"
+                                                <form action="{{ route('workorder.destroy', $workorder->id) }}"
+                                                    method="POST" class="d-inline"
                                                     onsubmit="return confirm('Yakin ingin menghapus SPK ini?')">
                                                     @csrf
                                                     @method('DELETE')
@@ -207,6 +215,19 @@
                                                         class="form-control">
                                                 </div>
                                             </div>
+                                            <div class="row mb-3">
+                                                <div class="col">
+                                                    <label class="fw-bold mb-1">Dari</label>
+                                                    <input type="date" name="start_date" class="form-control"
+                                                        value="{{ old('start_date', $workorder->start_date) }}" required>
+                                                </div>
+                                                <div class="col">
+                                                    <label class="fw-bold mb-1">Sampai</label>
+                                                    <input type="date" name="end_date" class="form-control"
+                                                        value="{{ old('end_date', $workorder->end_date) }}" required>
+                                                </div>
+                                            </div>
+
                                             <div class="mb-3">
                                                 <label class="fw-bold">Subject</label>
                                                 <input type="text" id="subject" name="subject"
@@ -264,6 +285,13 @@
                                                     <div class="row mb-2">
                                                         <div class="col-2 fw-bold">Divisi</div>
                                                         <div class="col-8" id="view-idvreceiver"></div>
+                                                    </div>
+                                                    <hr>
+                                                    <div class="row mb-2">
+                                                        <div class="col-2 fw-bold">Dari</div>
+                                                        <div class="col-4" id="view-start"></div>
+                                                        <div class="col-2 fw-bold">Sampai</div>
+                                                        <div class="col-4" id="view-end"></div>
                                                     </div>
                                                     <hr>
                                                     <div class="mb-3">
@@ -325,6 +353,21 @@
                             document.getElementById('view-subject').textContent = spk.subject;
                             document.getElementById('view-description').textContent = spk
                                 .description;
+
+                            function formatDate(date) {
+                                const [y, m, d] = date.split('-');
+                                return `${d}-${m}-${y}`;
+                            }
+
+                            document.getElementById('view-start').innerText = ": " + formatDate(
+                                spk.start_date);
+                            document.getElementById('view-end').innerText = ": " + formatDate(
+                                spk.end_date);
+
+                            // document.getElementById('view-start').textContent  = ": " + spk.start_date;
+
+                            // document.getElementById('view-end').textContent  = ": " + spk.end_date;
+
 
                             // Receiver
                             document.getElementById('view-receiver').textContent = ": " +

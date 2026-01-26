@@ -540,6 +540,535 @@ Buat relasi antara model
 
 # Fitur Edit Submit Tugas
 
+## Blade
+Lokasi Code pada blade: dashboard\hrd\performance_management\task\show.blade.php -> (line 341-404)
+
+## Controller -> DashboardController
+Menambahkan beberapa public function: (line 2332-2377)
+1. Edit File
+
+        public function updateSubmissionFile(Request $request, $wlaTask, $submission)
+        {
+            $request->validate([
+                'file' => 'required|file|max:10240',
+            ]);
+            $submission = WlaTaskSubmission::findOrFail($submission);
+            if ($submission->file && Storage::disk('public')->exists($submission->file)) {
+                Storage::disk('public')->delete($submission->file);
+            }
+            $path = $request->file('file')->store('submissions', 'public');
+            $submission->update([
+                'file' => $path,
+                'filename' => $request->file('file')->getClientOriginalName(),
+            ]);
+            return back()->with('success', 'File berhasil diperbarui');
+        }
+
+
+2. Delete File
+
+        public function deleteSubmissionFile($wlaTask, $submission)
+        {
+            $submission = WlaTaskSubmission::findOrFail($submission);
+            if ($submission->file && Storage::disk('public')->exists($submission->file)) {
+                Storage::disk('public')->delete($submission->file);
+            }
+            $submission->delete();
+            return back()->with('success', 'File berhasil dihapus');
+        }
+
+
+3. Add File
+
+        public function storeSubmissionFile(Request $request, $wlaTask)
+        {
+            $request->validate([
+                'file' => 'required|file|max:10240',
+            ]);
+            $path = $request->file('file')->store('submissions', 'public');
+            WlaTaskSubmission::create([
+                'wla_task_id' => $wlaTask,
+                'user_id' => Auth::id(),
+                'file' => $path,
+                'filename' => $request->file('file')->getClientOriginalName(),
+            ]);
+            return back()->with('success', 'File berhasil ditambahkan');
+        }
+
+## Pada web.php
+Menambahkan beberapa route: (Line 98-113)
+
+1. Edit File
+
+        Route::put('/performance_management/task/{wlaTask}/submission/{submission}/file',[DashboardController::class, 'updateSubmissionFile']
+        )->name('performance_management.task.submission.updateFile');
+
+2. Delete File
+
+        Route::delete('/performance_management/task/{wlaTask}/submission/{submission}/file',[DashboardController::class, 'deleteSubmissionFile']
+        )->name('performance_management.task.submission.deleteFile');
+
+3. Add File
+
+        Route::post('/performance_management/task/{wlaTask}/submission',[DashboardController::class, 'storeSubmissionFile']
+        )->name('performance_management.task.submission.store');
+
+
 # Halaman SPK
 
-# Attendance Management
+## Blade
+Tambahkan blade :
+1. Halaman SPK
+
+        dashboard\workorder\index.blade.php
+
+2. Halaman Inbox HRD (Approver)
+
+        dashboard\workorder\inboxhrd.blade.php
+
+3. Halaman Penerima
+
+        dashboard\workorder\inbox.blade.php
+
+
+## Migration
+Buat Migrasinya, yaitu:
+1. work_orders
+
+        Schema::create('work_orders', function (Blueprint $table) {
+            $table->id();
+            $table->foreignId('sender_id')->constrained('users')->cascadeOnDelete();
+            $table->foreignId('approver_id')->constrained('users')->cascadeOnDelete();
+            $table->string('number')->unique();
+            $table->string('subject');
+            $table->string('description');
+            $table->date('start_date');
+            $table->date('end_date');
+            $table->enum('status', ['draft', 'approved', 'rejected'])->default('draft');
+            $table->timestamps();
+        });
+
+
+## Pada Controller -> DashboardController
+Menambahkan beberapa public function seperti: (Line 1590 - 1770)
+
+1. Menampilkan halaman spk
+
+
+        public function indexspk()
+        {
+            $userId = Auth::id();
+            $workorders = WorkOrder::with(['sender.division', 'approver', 'receivers.user'])
+                ->where('sender_id', $userId)
+                ->latest()
+                ->get();
+
+            return view('dashboard.workorder.index', [
+                'workorders' => $workorders,
+                'divisions' => Division::all(),
+                'users' => User::all(),
+            ]);
+        }
+
+
+2. Menyimpan spk
+
+        public function storespk(Request $request)
+        {
+            $request->validate([
+                'start_date' => 'required|date',
+                'end_date' => 'required|date|after_or_equal:start_date',
+                'receiver_ids' => 'required|array',
+                'receiver_ids.*' => 'exists:users,id',
+                'subject' => 'required|string|max:255',
+                'description' => 'required|string',
+            ]);
+
+            // Ambil approver berdasarkan NIK
+            $approver = User::where('nik', 'FRP - 4632')->first();
+            if (!$approver) {
+                return back()->withErrors([
+                    'receiver_ids' => "Approver dengan NIK FRP - 4632 tidak ditemukan.",
+                ]);
+            }
+
+            // Buat SPK
+            $workorder = WorkOrder::create([
+                'start_date' => $request->start_date,
+                'end_date' => $request->end_date,
+                'sender_id' => Auth::id(),
+                'approver_id' => $approver->id,
+                'subject' => $request->subject,
+                'description' => $request->description,
+                'number' => SpkNumberService::generate(),
+            ]);
+
+            // Simpan semua receiver
+            foreach ($request->receiver_ids as $receiverId) {
+                Receiver::create([
+                    'spk_id' => $workorder->id,
+                    'receiver_id' => $receiverId,
+                ]);
+            }
+
+            return redirect()->route('workorder.index')->with('success', 'Ticket berhasil dibuat');
+        }
+
+
+3. Detail spk
+
+
+        public function showspk($id, Request $request)
+        {
+            $allReceivers = $request->query('all_receivers');
+            $receiverRowId = $request->query('receiver_id'); // receivers.id
+
+            $workorder = WorkOrder::with([
+                'sender.employee.division',
+                'receivers.user.employee.division'
+            ])
+                ->findOrFail($id);
+
+            if ($allReceivers) {
+                return response()->json([
+                    'workorder' => $workorder,
+                    'receivers' => $workorder->receivers
+                ]);
+            }
+
+            if (!$receiverRowId) {
+                return response()->json([
+                    'message' => 'receiver_id wajib dikirim'
+                ], 400);
+            }
+
+            $receiver = $workorder->receivers
+                ->where('id', $receiverRowId)
+                ->first();
+
+            if (!$receiver) {
+                return response()->json([
+                    'message' => 'Receiver tidak ditemukan untuk SPK ini'
+                ], 404);
+            }
+
+            return response()->json([
+                'workorder' => $workorder,
+                'receiver' => $receiver,
+            ]);
+        }
+
+
+4. Update spk
+
+
+        public function updatespk(Request $request, WorkOrder $workorder)
+        {
+            $request->validate([
+                'start_date' => 'required|date',
+                'end_date' => 'required|date|after_or_equal:start_date',
+                'receiver_row_id' => 'required|exists:receivers,id',
+                'receiver_id' => 'required|exists:users,id',
+                'subject' => 'required|string|max:255',
+                'description' => 'required|string',
+                'number' => 'required|string',
+            ]);
+
+            // update SPK (TANPA receiver_id)
+            $workorder->update([
+                'start_date' => $request->start_date,
+                'end_date' => $request->end_date,
+                'subject' => $request->subject,
+                'description' => $request->description,
+                'number' => $request->number,
+            ]);
+
+            // update RECEIVER (1 baris saja)
+            Receiver::where('id', $request->receiver_row_id)
+                ->update([
+                    'receiver_id' => $request->receiver_id,
+                ]);
+
+            return redirect()
+                ->route('workorder.index')
+                ->with('success', 'SPK berhasil diupdate');
+        }
+
+
+5. Delete spk
+
+
+        public function destroyspk(WorkOrder $workorder)
+        {
+            $userId = Auth::id();
+            if ($workorder->sender_id !== $userId) {
+                abort(403, 'Kamu tidak memiliki akses untuk menghapus SPK ini.');
+            }
+            $workorder->delete();
+            return redirect()->route('workorder.index')
+                ->with('success', 'SPK berhasil dihapus');
+        }
+
+
+6. Menampilkan halaman inbox hrd (approver)
+
+
+        public function inboxhrd()
+        {
+            $user = Auth::user();
+
+            $spks = WorkOrder::with(['sender.division', 'approver', 'receivers.user'])
+                ->when($user->nik !== 'FRP - 4632', function ($query) use ($user) {
+                    // Jika bukan FRP-001, filter hanya SPK yang user login sebagai receiver
+                    $query->whereHas('receivers', function ($q) use ($user) {
+                        $q->where('receiver_id', $user->id);
+                    });
+                })
+                ->latest()
+                ->get();
+
+            return view('dashboard.workorder.inboxhrd', [
+                'spks' => $spks,
+                'divisions' => Division::all(),
+                'users' => User::all(),
+            ]);
+        }
+
+
+7. Melakukan update status spk (approver/reject)
+
+
+        public function approve($id)
+        {
+            $spk = WorkOrder::findOrFail($id);
+            $spk->status = 'approved';
+            $spk->save();
+
+            return redirect()->back()->with('success', 'SPK berhasil disetujui.');
+        }
+
+        public function reject($id)
+        {
+            $spk = WorkOrder::findOrFail($id);
+            $spk->status = 'rejected';
+            $spk->save();
+
+            return redirect()->back()->with('success', 'SPK berhasil ditolak.');
+        }
+
+## Pada web.php
+Menambahkan beberapa route, seperti: (Line 170-180)
+1. Menampilkan halaman spk
+
+        Route::get('/spk', [DashboardController::class, 'indexspk'])->name('workorder.index');
+
+2. Menyimpan spk
+
+        Route::post('/spk', [DashboardController::class, 'storespk'])->name('workorder.store');
+
+3. Menampilkan detail spk
+
+        Route::get('/spk/{id}', [DashboardController::class, 'showspk'])->name('workorder.show');
+
+4. Menghapus spk
+
+        Route::delete('/spk/{workorder}', [DashboardController::class, 'destroyspk'])->name('workorder.destroy');
+
+5. Edit spk
+
+        Route::put('/spk/{workorder}', [DashboardController::class, 'updatespk'])->name('workorder.update');
+
+6. Menampilkan halaman inbox untuk hrd (approver)
+
+        Route::get('/iboxhrd', [DashboardController::class, 'inboxhrd'])->name('workorder.inboxhrd');
+
+7. Melakukan update status spk Approve/Reject
+        Route::put('/spk/{id}/approve', [DashboardController::class, 'approve'])
+            ->name('workorder.approve');
+
+        Route::put('/spk/{id}/reject', [DashboardController::class, 'reject'])
+            ->name('workorder.reject');
+
+8. Menampilkan halaman inbox penerima
+
+        Route::get('/dashboard', [DashboardController::class, 'inboxspk'])->name('dashboard.inboxspk');
+
+
+## Relasi Model
+Buat relasi antara model
+
+1. Model WorkOrder
+
+        public function user()
+        {
+            return $this->belongsTo(User::class);
+        }
+
+        public function division()
+        {
+            return $this->belongsTo(Division::class, 'division_id');
+        }
+
+        public function receivers()
+        {
+            return $this->hasMany(Receiver::class, 'spk_id');
+        }
+
+        public function sender()
+        {
+            return $this->belongsTo(User::class, 'sender_id');
+        }
+
+        public function approver()
+        {
+            return $this->belongsTo(User::class, 'approver_id');
+        }
+
+        public function kepala()
+        {
+            return $this->hasOne(User::class)->where('role', 'kepala');
+        }
+
+2. Model Devision
+
+        public function workorder()
+        {
+            return $this->belongsTo(WorkOrder::class, 'spk_id');
+        }
+
+
+# Redesign Attendance Management
+
+## Blade
+
+Tambahkan blade :
+1. Halaman Attendance Management
+
+        dashboard\employee\attendance\index.blade.php (redesign)
+
+2. Halaman daftar karyawan yg hadir dan yg tidak
+
+        dashboard\employee\detailattendance\index.blade.php
+
+## Controller -> DashboardController
+Menambahkan beberapa public function: (line 2154-2279)
+1. Menampilkan halaman Attendance Management
+
+        public function indexAttendance(Request $request)
+        {
+            $query = DailyAttendance::query();
+
+            if ($request->filled('from_date') && $request->filled('to_date')) {
+                $query->whereBetween('tanggal', [
+                    $request->from_date,
+                    $request->to_date,
+                ]);
+            } elseif ($request->filled('from_date')) {
+                $query->whereDate('tanggal', '>=', $request->from_date);
+            } elseif ($request->filled('to_date')) {
+                $query->whereDate('tanggal', '<=', $request->to_date);
+            } else {
+                $query->whereDate('tanggal', Carbon::today());
+            }
+
+            // hadir
+            $jumlahHadir = (clone $query)
+                ->whereNotNull('jammasuk')
+                ->count();
+
+            // total karyawan aktif
+            $totalKaryawanAktif = Employee::where('AKTIF', 'Y')
+                ->where('BKNKARYAWAN', 'N')
+                ->count();
+
+            // tidak hadir
+            $jumlahTidakHadir = max(
+                $totalKaryawanAktif - $jumlahHadir,
+                0
+            );
+
+            $attendances = $query
+                ->orderBy('tanggal', 'desc')
+                ->get();
+
+            return view('dashboard.employee.attendance.index', [
+                'attendances' => $attendances,
+                'jumlahHadir' => $jumlahHadir,
+                'totalKaryawanAktif' => $totalKaryawanAktif,
+                'jumlahTidakHadir' => $jumlahTidakHadir,
+                'ms_attendance_locations' => MsAttendanceLocation::orderBy('location_name')->get(),
+            ]);
+        }
+
+
+2. Menampilkan halaman daftar karyawan hadir dan tidak
+
+        public function detailAttendance(Request $request)
+        {
+            if ($request->filled('from_date') && $request->filled('to_date')) {
+                $tanggalFilter = $request->from_date;
+                $query = DailyAttendance::whereBetween('tanggal', [
+                    $request->from_date,
+                    $request->to_date
+                ]);
+            } elseif ($request->filled('from_date')) {
+                $tanggalFilter = $request->from_date;
+                $query = DailyAttendance::whereDate('tanggal', '>=', $request->from_date);
+            } elseif ($request->filled('to_date')) {
+                $tanggalFilter = $request->to_date;
+                $query = DailyAttendance::whereDate('tanggal', '<=', $request->to_date);
+            } else {
+                $tanggalFilter = Carbon::today()->toDateString();
+                $query = DailyAttendance::whereDate('tanggal', Carbon::today());
+            }
+
+            $attendances = (clone $query)
+                ->with(['employee', 'user'])
+                ->whereNotNull('jammasuk')
+                ->orderBy('tanggal', 'desc')
+                ->get();
+
+            $jumlahHadir = (clone $query)
+                ->whereNotNull('jammasuk')
+                ->distinct('nik')
+                ->count('nik');
+
+            $totalKaryawanAktif = Employee::where('AKTIF', 'Y')
+                ->where('BKNKARYAWAN', 'N')
+                ->count();
+
+            $jumlahTidakHadir = max(
+                $totalKaryawanAktif - $jumlahHadir,
+                0
+            );
+
+            $tidakHadir = Employee::query()
+                ->select(
+                    'employees.id',
+                    'employees.JABATAN',
+                    'users.nik',
+                    'users.name'
+                )
+                ->join('users', 'users.id', '=', 'employees.user_id')
+                ->leftJoin('daily_attendances as da', function ($join) use ($tanggalFilter) {
+                    $join->on('da.nik', '=', 'users.nik')
+                        ->where('da.tanggal', $tanggalFilter)
+                        ->whereNotNull('da.jammasuk');
+                })
+                ->where('employees.AKTIF', 'Y')
+                ->where('employees.BKNKARYAWAN', 'N')
+                ->whereNull('da.id')
+                ->get();
+
+            $activeTab = $request->get('tab', 'hadir');
+
+            return view('dashboard.employee.attendance.detailattendance', [
+                'activeTab' => $activeTab,
+                'attendances' => $attendances,
+                'tidakHadir' => $tidakHadir,
+                'jumlahHadir' => $jumlahHadir,
+                'jumlahTidakHadir' => $jumlahTidakHadir,
+                'totalKaryawanAktif' => $totalKaryawanAktif,
+                'ms_attendance_locations' => MsAttendanceLocation::orderBy('location_name')->get(),
+            ]);
+        }

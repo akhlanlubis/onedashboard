@@ -23,7 +23,6 @@
                         </div>
                     </div>
                     <div class="card-body">
-
                         <div class="mb-6 d-none">
                             <ul class="nav nav-pills" id="myTab" role="tablist">
                                 <li class="nav-item d-none" role="presentation">
@@ -102,9 +101,7 @@
                                                     <th>Dinas Luar</th>
                                                     <th>Lokasi</th>
                                                     <th>Jam Masuk</th>
-                                                    {{-- <th>Jarak ke Kantor</th> --}}
                                                     <th>Jam Pulang</th>
-                                                    {{-- <th>Lokasi Pulang</th> --}}
                                                     <th>Keterlambatan</th>
                                                     <th>Action</th>
                                                 </tr>
@@ -145,8 +142,6 @@
                                 </div>
                             </div>
 
-                            {{-- <div class="tab-pane fade {{ ($activeTab ?? '') == 'tidakhadir' ? 'show active' : '' }}"
-                                id="information-tab-pane" role="tabpanel" aria-labelledby="information-tab" tabindex="0"> --}}
                             <div class="tab-pane fade {{ ($activeTab ?? '') == 'tidakhadir' ? 'show active' : '' }}"
                                 id="tidakhadir-tab-pane" role="tabpanel" aria-labelledby="tidakhadir-tab">
                                 <div>
@@ -158,50 +153,10 @@
                                             <input type="text" id="customSearch2" class="form-control"
                                                 placeholder="Cari data...">
                                         </div>
-
-                                        <div class="col-md-3">
-                                            <label class="form-label">Lokasi</label>
-                                            <select name="lokasi" class="form-select filer-lokasi" id="filterLokasi2">
-                                                <option value="">Semua</option>
-                                                @foreach ($ms_attendance_locations as $ms_attendance_location)
-                                                    <option value="{{ $ms_attendance_location->location_name }}"
-                                                        {{ request('lokasi') == $ms_attendance_location->location_name ? 'selected' : '' }}>
-                                                        {{ $ms_attendance_location->location_name }}
-                                                    </option>
-                                                @endforeach
-                                            </select>
-                                        </div>
-
-                                        <div class="col-md-6">
-                                            <form method="GET" action="{{ route('attendance.index') }}">
-                                                <div class="row g-2">
-                                                    <div class="col-md-4">
-                                                        <label class="form-label">Dari</label>
-                                                        <input type="date" name="from_date" class="form-control"
-                                                            value="{{ request('from_date') }}">
-                                                    </div>
-
-                                                    <div class="col-md-4">
-                                                        <label class="form-label">Sampai</label>
-                                                        <input type="date" name="to_date" class="form-control"
-                                                            value="{{ request('to_date') }}">
-                                                    </div>
-
-                                                    <div class="col-md-4">
-                                                        <label class="form-label">&nbsp;</label>
-                                                        <button class="btn btn-primary w-100">
-                                                            Filter
-                                                        </button>
-                                                    </div>
-
-                                                </div>
-                                            </form>
-                                        </div>
                                     </div>
 
                                     <div class="table-responsive" data-simplebar>
-                                        <table id="table2"
-                                            class="table table-nowrap table-striped table-bordered w-100">
+                                        <table id="table2" class="table table-nowrap table-striped table-bordered w-100">
                                             <thead>
                                                 <tr>
                                                     <th>#</th>
@@ -217,7 +172,6 @@
                                                         <td>{{ $th->nik }}</td>
                                                         <td>{{ $th->name }}</td>
                                                         <td>{{ $th->JABATAN }}</td>
-
                                                     </tr>
                                                 @empty
                                                     <tr>
@@ -226,7 +180,6 @@
                                                 @endforelse
                                             </tbody>
                                         </table>
-
                                     </div>
                                 </div>
                             </div>
@@ -234,7 +187,6 @@
                     </div>
                 </div>
             </div>
-
         </div>
     </div>
     </main>
@@ -243,7 +195,6 @@
 @section('js')
     <script src="https://code.jquery.com/jquery-3.6.0.min.js"
         integrity="sha256-/xUj+3OJU5yExlq6GSYGSHk7tPXikynS7ogEvDej/m4=" crossorigin="anonymous"></script>
-
     <script src="{{ asset('assets/libs/choices.js/public/assets/scripts/choices.min.js') }}"></script>
     <script src="{{ asset('assets/js/pages/profile-setting.init.js') }}"></script>
 
@@ -336,6 +287,5 @@
             }).columns.adjust();
         });
     </script>
-
 
 @endsection
