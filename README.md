@@ -277,8 +277,6 @@ Buat relasi antara model
         }
 
 
-
-
 # Halaman Ticketing
 
 ## Blade
@@ -536,6 +534,133 @@ Buat relasi antara model
         {
             return $this->hasMany(User::class);
         }
+
+
+## API
+
+### app/Http/Controller/ApiController (line -> 361-470)
+
+1. POST
+
+        public function storeTicketing(Request $request)
+        {
+            $validator = Validator::make($request->all(), [
+                'nik' => 'required|exists:users,nik',
+                'name' => 'required|string|max:255',
+                'division_id' => 'required|exists:divisions,id',
+                'description' => 'required|string',
+                'category' => 'nullable|in:absensi,android,website,desktop_app,it_support',
+                'document' => 'nullable|array',
+                'document.*' => 'file|mimes:jpg,jpeg,png,pdf|max:2048'
+            ]);
+
+            if ($validator->fails()) {
+                return response()->json([
+                    'status' => false,
+                    'errors' => $validator->errors()
+                ], 422);
+            }
+
+            $documents = [];
+            if ($request->hasFile('document')) {
+                foreach ($request->file('document') as $file) {
+                    $filename = time() . '_' . Str::slug(
+                        pathinfo($file->getClientOriginalName(), PATHINFO_FILENAME)
+                    ) . '.' . $file->getClientOriginalExtension();
+
+                    $path = $file->storeAs('', $filename, 'public');
+                    $documents[] = $path;
+                }
+            }
+
+            $user = User::where('nik', $request->nik)->first();
+            $ticketing = Ticketing::create([
+                'user_id' => $user->id,
+                'name' => $request->name,
+                'division_id' => $request->division_id,
+                'description' => $request->description,
+                'category' => $request->category,
+                'document' => json_encode($documents),
+            ]);
+
+            return response()->json([
+                'status' => true,
+                'message' => 'Successfully created New Task',
+                'data' => $ticketing
+            ], 201);
+        }
+
+2. GET
+
+        // Get All Ticketing
+        public function indexTicketing()
+        {
+            $ticketings = Ticketing::with(['user', 'division'])
+                ->latest()
+                ->get()
+                ->map(function ($ticket) {
+                    return [
+                        'id' => $ticket->id,
+                        'name' => $ticket->name,
+                        'nik' => $ticket->user->nik ?? null,
+                        'division' => $ticket->division->name ?? null,
+                        'description' => $ticket->description,
+                        'category' => $ticket->category,
+                        'documents' => collect($ticket->document)->map(function ($doc) {
+                            return asset('storage/' . $doc);
+                        }),
+                        'created_at' => $ticket->created_at->format('Y-m-d H:i:s'),
+                    ];
+                });
+
+            return response()->json([
+                'status' => true,
+                'data' => $ticketings
+            ]);
+        }
+
+        //Get Ticketing By Id
+        public function indexTicketingById($id)
+        {
+            $ticket = Ticketing::with(['user', 'division'])->find($id);
+
+            if (!$ticket) {
+                return response()->json([
+                    'status' => false,
+                    'message' => 'Ticketing not found'
+                ], 404);
+            }
+
+            return response()->json([
+                'status' => true,
+                'data' => [
+                    'id' => $ticket->id,
+                    'nik' => $ticket->user->nik ?? null,
+                    'sender' => $ticket->user->name ?? null,
+                    'from division' => $ticket->user->employee->division->name ?? null,
+                    'name' => $ticket->name,
+                    'division' => $ticket->division->name ?? null,
+                    'description' => $ticket->description,
+                    'category' => $ticket->category,
+                    'documents' => collect($ticket->document)->map(
+                        fn($doc) =>
+                        asset('storage/' . $doc)
+                    ),
+                    'created_at' => $ticket->created_at->format('Y-m-d H:i:s'),
+                ]
+            ]);
+        }
+
+### api.php
+
+1. POST
+
+        Route::post('/ticketing', [ApiController::class, 'storeTicketing']);
+
+2. GET
+
+        Route::get('/ticketing', [ApiController::class, 'indexTicketing']);
+        Route::get('/ticketing/{id}', [ApiController::class, 'indexTicketingById']);
 
 
 # Fitur Edit Submit Tugas

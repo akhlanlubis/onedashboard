@@ -112,3 +112,10 @@ Route::post('/daily_attendances', [ApiController::class, 'storeAttendance']);
 // Route::delete('/daily_attendances/{id}', [\App\Http\Controllers\Api\DailyAttendanceController::class, 'destroy']);
 
 // End Daily Attendance API Routes
+
+// Ticketing
+Route::post('/new_task', [ApiController::class, 'storeNewTask']);
+Route::post('/ticketing', [ApiController::class, 'storeTicketing']);
+Route::get('/ticketing', [ApiController::class, 'indexTicketing']);
+Route::get('/ticketing/{id}', [ApiController::class, 'indexTicketingById']);
+// End Ticketing

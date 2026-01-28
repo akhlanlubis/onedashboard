@@ -3,11 +3,14 @@
 namespace App\Http\Controllers\Api;
 
 use App\Models\User;
+use App\Models\WlaTask;
 use App\Models\ActivityLog;
+use Illuminate\Support\Str;
 use Illuminate\Http\Request;
 use App\Models\DailyAttendance;
 use Illuminate\Support\Facades\Log;
 use App\Http\Controllers\Controller;
+use App\Models\Ticketing;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Validator;
 
@@ -272,6 +275,12 @@ class ApiController extends Controller
         ]);
     }
 
+
+
+
+
+
+
     public function storeActivityLog(Request $request)
     {
         $validator = Validator::make($request->all(), [
@@ -308,4 +317,155 @@ class ApiController extends Controller
         ], 201);
     }
     // End of Activity Log
+
+
+    // start add task
+    public function storeNewTask(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'nik' => 'required',
+            'aktivitas' => 'required',
+            'durasi' => 'required',
+            'qty' => 'required',
+            'keterangan' => 'nullable',
+            'tanggal' => 'nullable',
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json([
+                'status' => false,
+                'errors' => $validator->errors()
+            ], 422);
+        }
+
+        $user = User::where('nik', $request->nik)->first();
+        $new_task = WlaTask::create([
+            'pic_user_id' => $user->id,
+            'aktivitas' => $request->aktivitas,
+            'durasi' => $request->durasi,
+            'qty' => $request->qty,
+            'keterangan' => $request->keterangan,
+            'tanggal' => $request->tanggal,
+            'status' => 'progress'
+        ]);
+
+        return response()->json([
+            'status' => true,
+            'message' => 'Successfully created New Task',
+            'data' => $new_task
+        ], 201);
+    }
+    // end add task
+
+
+    // Strat Ticketing
+    // POST
+    public function storeTicketing(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'nik' => 'required|exists:users,nik',
+            'name' => 'required|string|max:255',
+            'division_id' => 'required|exists:divisions,id',
+            'description' => 'required|string',
+            'category' => 'nullable|in:absensi,android,website,desktop_app,it_support',
+            'document' => 'nullable|array',
+            'document.*' => 'file|mimes:jpg,jpeg,png,pdf|max:2048'
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json([
+                'status' => false,
+                'errors' => $validator->errors()
+            ], 422);
+        }
+
+        $documents = [];
+        if ($request->hasFile('document')) {
+            foreach ($request->file('document') as $file) {
+                $filename = time() . '_' . Str::slug(
+                    pathinfo($file->getClientOriginalName(), PATHINFO_FILENAME)
+                ) . '.' . $file->getClientOriginalExtension();
+
+                $path = $file->storeAs('', $filename, 'public');
+                $documents[] = $path;
+            }
+        }
+
+        $user = User::where('nik', $request->nik)->first();
+        $ticketing = Ticketing::create([
+            'user_id' => $user->id,
+            'name' => $request->name,
+            'division_id' => $request->division_id,
+            'description' => $request->description,
+            'category' => $request->category,
+            'document' => json_encode($documents),
+        ]);
+
+        return response()->json([
+            'status' => true,
+            'message' => 'Successfully created New Task',
+            'data' => $ticketing
+        ], 201);
+    }
+
+    // GET
+    // Get All Ticketing
+    public function indexTicketing()
+    {
+        $ticketings = Ticketing::with(['user', 'division'])
+            ->latest()
+            ->get()
+            ->map(function ($ticket) {
+                return [
+                    'id' => $ticket->id,
+                    'name' => $ticket->name,
+                    'nik' => $ticket->user->nik ?? null,
+                    'division' => $ticket->division->name ?? null,
+                    'description' => $ticket->description,
+                    'category' => $ticket->category,
+                    'documents' => collect($ticket->document)->map(function ($doc) {
+                        return asset('storage/' . $doc);
+                    }),
+                    'created_at' => $ticket->created_at->format('Y-m-d H:i:s'),
+                ];
+            });
+
+        return response()->json([
+            'status' => true,
+            'data' => $ticketings
+        ]);
+    }
+
+    //Get Ticketing By Id
+    public function indexTicketingById($id)
+    {
+        $ticket = Ticketing::with(['user', 'division'])->find($id);
+
+        if (!$ticket) {
+            return response()->json([
+                'status' => false,
+                'message' => 'Ticketing not found'
+            ], 404);
+        }
+
+        return response()->json([
+            'status' => true,
+            'data' => [
+                'id' => $ticket->id,
+                'nik' => $ticket->user->nik ?? null,
+                'sender' => $ticket->user->name ?? null,
+                'from division' => $ticket->user->employee->division->name ?? null,
+                'name' => $ticket->name,
+                'division' => $ticket->division->name ?? null,
+                'description' => $ticket->description,
+                'category' => $ticket->category,
+                'documents' => collect($ticket->document)->map(
+                    fn($doc) =>
+                    asset('storage/' . $doc)
+                ),
+                'created_at' => $ticket->created_at->format('Y-m-d H:i:s'),
+            ]
+        ]);
+    }
+    // END TICKETING
 }

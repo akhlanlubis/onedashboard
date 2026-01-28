@@ -27,56 +27,13 @@ class GenerateWlaTasks extends Command
     /**
      * Execute the console command.
      */
-    // public function handle()
-    // {
-    //     $today = Carbon::today();
-    //     $dayName = strtolower($today->locale('id')->dayName); // senin, sabtu
-    //     $dayNumber = $today->day; // 1–31
 
-    //     $templates = WlaTaskTemplate::where('aktif', true)->get();
-
-    //     foreach ($templates as $tpl) {
-
-    //         // =========================
-    //         // HARIAN
-    //         // =========================
-    //         if ($tpl->jenis === 'H' || $tpl->jenis === 'M' || $tpl->jenis === 'B' || $tpl->jenis === 'T') {
-    //             $this->createTask($tpl, $today);
-    //         }
-
-    //         // =========================
-    //         // MINGGUAN
-    //         // =========================
-    //         if ($tpl->jenis === 'M' && $tpl->hari) {
-    //             if (strtolower($tpl->hari) === $dayName) {
-    //                 $this->createTask($tpl, $today);
-    //             }
-    //         }
-
-    //         // =========================
-    //         // BULANAN
-    //         // =========================
-    //         if ($tpl->jenis === 'B' && $tpl->tanggal) {
-    //             if ((int)$tpl->tanggal === $dayNumber) {
-    //                 $this->createTask($tpl, $today);
-    //             }
-    //         }
-
-    //         // =========================
-    //         // TENTATIVE
-    //         // =========================
-    //         // T = manual only, skip scheduler
-    //     }
-
-    //     $this->info('WLA Tasks generated successfully.');
-    // }
 
     public function handle()
     {
         $today = Carbon::today();
-        $dayName = strtolower($today->locale('id')->dayName);
+        $dayName   = strtolower($today->locale('id')->dayName);
         $dayNumber = $today->day;
-
         $userId = $this->argument('user_id'); // ambil user yang absen
 
         // Ambil template hanya untuk user itu jika ada user_id
@@ -87,20 +44,32 @@ class GenerateWlaTasks extends Command
         }
 
         $templates = $query->get();
-
         foreach ($templates as $tpl) {
 
             // HARIAN
-            if (in_array($tpl->jenis, ['H', 'M', 'B', 'T'])) {
+            if (in_array($tpl->jenis, ['H', 'T'])) {
                 $this->createTask($tpl, $today);
             }
 
-            // // MINGGUAN
-            // if ($tpl->jenis === 'M' && $tpl->hari && strtolower($tpl->hari) === $dayName) {
-            //     $this->createTask($tpl, $today);
-            // }
+            // MINGGUAN
+            if ($tpl->jenis === 'M') {
+                if ($today->isMonday() || $today->isStartOfMonth()) {
+                    $this->createTask($tpl, $today);
+                }
+                elseif ($tpl->hari && strtolower($tpl->hari) === $dayName) {
+                    $this->createTask($tpl, $today);
+                }
+            }
 
-            // // BULANAN
+            // BULANAN
+            if ($tpl->jenis === 'B') {
+                if ($today->isStartOfMonth()) {
+                    $this->createTask($tpl, $today);
+                }
+                elseif ($tpl->tanggal && (int) $tpl->tanggal === $dayNumber) {
+                    $this->createTask($tpl, $today);
+                }
+            }
             // if ($tpl->jenis === 'B' && $tpl->tanggal && (int)$tpl->tanggal === $dayNumber) {
             //     $this->createTask($tpl, $today);
             // }
