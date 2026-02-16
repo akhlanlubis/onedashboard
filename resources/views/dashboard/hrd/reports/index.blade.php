@@ -62,6 +62,10 @@
                 <div class="folder-icon"></div>
                 <div class="folder-name">Penilaian</div>
             </div>
+                        <div class="folder-item">
+                <div class="folder-icon"></div>
+                <div class="folder-name">Hasil Tes</div>
+            </div>
         </div>
     </div>
 

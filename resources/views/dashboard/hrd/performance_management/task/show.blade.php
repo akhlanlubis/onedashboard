@@ -7,7 +7,10 @@
 @section('css')
     <link rel="stylesheet" href="{{ asset('assets/libs/choices.js/public/assets/styles/choices.min.css') }}">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons/font/bootstrap-icons.css" rel="stylesheet">
-
+    <link rel="stylesheet" href="{{ asset('assets/libs/quill/quill.core.css') }}">
+    <link rel="stylesheet" href="{{ asset('assets/libs/quill/quill.bubble.css') }}">
+    <link rel="stylesheet" href="{{ asset('assets/libs/quill/quill.snow.css') }}">
+    <link href="https://cdn.quilljs.com/1.3.7/quill.bubble.css" rel="stylesheet">
     <style>
         .excel-container {
             max-height: 650px;
@@ -268,8 +271,7 @@
                                                 </div>
                                             @endforeach
                                         @else
-
-                                        {{-- Start -> Fitur tambah file (ekin) --}}
+                                            {{-- Start -> Fitur tambah file (ekin) --}}
                                             <p class="mb-2 fw-bold text-success">
                                                 ✔ Tugas berhasil dikumpulkan
                                             </p>
@@ -315,7 +317,7 @@
                                                     </div>
                                                 </div>
                                             </div>
-                                        {{-- End -> Fitur tambah file (ekin) --}}
+                                            {{-- End -> Fitur tambah file (ekin) --}}
 
                                             @foreach ($wla_task->submissions as $submission)
                                                 <div class="p-3 mb-3 border rounded bg-light">
@@ -329,101 +331,99 @@
                                                     {{-- Jika file dokumen --}}
                                                     @if ($submission->file)
                                                         {{-- <div class="d-flex flex-column gap-1"> --}}
-                                                            <div class="d-flex align-items-center justify-content-between">
-                                                                <div class="text-truncate">
-                                                                    📎
-                                                                    <a href="{{ asset('storage/' . $submission->file) }}"
-                                                                        target="_blank" class="fw-semibold">
-                                                                        {{ $submission->filename ?? basename($submission->file) }}
-                                                                    </a>
-                                                                </div>
+                                                        <div class="d-flex align-items-center justify-content-between">
+                                                            <div class="text-truncate">
+                                                                📎
+                                                                <a href="{{ asset('storage/' . $submission->file) }}"
+                                                                    target="_blank" class="fw-semibold">
+                                                                    {{ $submission->filename ?? basename($submission->file) }}
+                                                                </a>
+                                                            </div>
 
-                                                        {{-- Start (Fitur Edit + Delete File -> ekin) --}}
-                                                                <div class="d-flex align-items-center">
-                                                                    <button type="button"
-                                                                        class="btn btn-sm btn-outline-primary"
-                                                                        data-bs-toggle="modal"
-                                                                        data-bs-target="#editFileModal-{{ $submission->id }}"
-                                                                        title="Edit File">
-                                                                        <i class="bi bi-pencil-square"></i>
+                                                            {{-- Start (Fitur Edit + Delete File -> ekin) --}}
+                                                            <div class="d-flex align-items-center">
+                                                                <button type="button"
+                                                                    class="btn btn-sm btn-outline-primary"
+                                                                    data-bs-toggle="modal"
+                                                                    data-bs-target="#editFileModal-{{ $submission->id }}"
+                                                                    title="Edit File">
+                                                                    <i class="bi bi-pencil-square"></i>
+                                                                </button>
+                                                                <form
+                                                                    action="{{ route('performance_management.task.submission.deleteFile', [$wla_task->id, $submission->id]) }}"
+                                                                    method="POST" class="ms-1"
+                                                                    onsubmit="return confirm('Yakin ingin menghapus file: {{ $submission->filename ?? basename($submission->file) }} ?')">
+                                                                    @csrf
+                                                                    @method('DELETE')
+                                                                    <button type="submit"
+                                                                        class="btn btn-sm btn-outline-danger"
+                                                                        title="Hapus File">
+                                                                        <i class="bi bi-trash"></i>
                                                                     </button>
+                                                                </form>
+                                                            </div>
+                                                        </div>
+                                                        <div class="modal fade" id="editFileModal-{{ $submission->id }}"
+                                                            tabindex="-1"
+                                                            aria-labelledby="editFileModalLabel-{{ $submission->id }}"
+                                                            aria-hidden="true">
+                                                            <div class="modal-dialog modal-dialog-centered">
+                                                                <div class="modal-content">
+                                                                    <div class="modal-header">
+                                                                        <h5 class="modal-title"
+                                                                            id="editFileModalLabel-{{ $submission->id }}">
+                                                                            Edit File
+                                                                        </h5>
+                                                                        <button type="button" class="btn-close"
+                                                                            data-bs-dismiss="modal"></button>
+                                                                    </div>
                                                                     <form
-                                                                        action="{{ route('performance_management.task.submission.deleteFile', [$wla_task->id, $submission->id]) }}"
-                                                                        method="POST" class="ms-1"
-                                                                        onsubmit="return confirm('Yakin ingin menghapus file: {{ $submission->filename ?? basename($submission->file) }} ?')">
+                                                                        action="{{ route('performance_management.task.submission.updateFile', [$wla_task->id, $submission->id]) }}"
+                                                                        method="POST" enctype="multipart/form-data">
                                                                         @csrf
-                                                                        @method('DELETE')
-                                                                        <button type="submit"
-                                                                            class="btn btn-sm btn-outline-danger"
-                                                                            title="Hapus File">
-                                                                            <i class="bi bi-trash"></i>
-                                                                        </button>
+                                                                        @method('PUT')
+                                                                        <div class="modal-body">
+                                                                            <div class="mb-3">
+                                                                                <label class="form-label">Upload File
+                                                                                    Baru</label>
+                                                                                <input type="file" name="file"
+                                                                                    class="form-control" required>
+                                                                            </div>
+                                                                        </div>
+                                                                        <div class="modal-footer">
+                                                                            <button type="button"
+                                                                                class="btn btn-secondary"
+                                                                                data-bs-dismiss="modal">Batal</button>
+                                                                            <button type="submit"
+                                                                                class="btn btn-success">
+                                                                                Update File
+                                                                            </button>
+                                                                        </div>
                                                                     </form>
                                                                 </div>
                                                             </div>
-                                                            <div class="modal fade"
-                                                                id="editFileModal-{{ $submission->id }}" tabindex="-1"
-                                                                aria-labelledby="editFileModalLabel-{{ $submission->id }}"
-                                                                aria-hidden="true">
-                                                                <div class="modal-dialog modal-dialog-centered">
-                                                                    <div class="modal-content">
-                                                                        <div class="modal-header">
-                                                                            <h5 class="modal-title"
-                                                                                id="editFileModalLabel-{{ $submission->id }}">
-                                                                                Edit File
-                                                                            </h5>
-                                                                            <button type="button" class="btn-close"
-                                                                                data-bs-dismiss="modal"></button>
-                                                                        </div>
-                                                                        <form
-                                                                            action="{{ route('performance_management.task.submission.updateFile', [$wla_task->id, $submission->id]) }}"
-                                                                            method="POST" enctype="multipart/form-data">
-                                                                            @csrf
-                                                                            @method('PUT')
-                                                                            <div class="modal-body">
-                                                                                <div class="mb-3">
-                                                                                    <label class="form-label">Upload File
-                                                                                        Baru</label>
-                                                                                    <input type="file" name="file"
-                                                                                        class="form-control" required>
-                                                                                </div>
-                                                                            </div>
-                                                                            <div class="modal-footer">
-                                                                                <button type="button"
-                                                                                    class="btn btn-secondary"
-                                                                                    data-bs-dismiss="modal">Batal</button>
-                                                                                <button type="submit"
-                                                                                    class="btn btn-success">
-                                                                                    Update File
-                                                                                </button>
-                                                                            </div>
-                                                                        </form>
-                                                                    </div>
-                                                                </div>
-                                                            </div>
+                                                        </div>
                                                         {{-- End (Fitur Edit + Delete File -> ekin) --}}
+                                                    @else
+                                                        {{-- Jika foto --}}
+                                                        <div class="d-flex flex-wrap gap-3">
 
+                                                            @foreach (['before_photo' => 'Before', 'process_photo' => 'Process', 'after_photo' => 'After'] as $field => $label)
+                                                                @if (!empty($submission->$field))
+                                                                    <div class="text-center">
+                                                                        <a href="#" class="previewFile d-block"
+                                                                            data-file="{{ asset('storage/' . $submission->$field) }}">
+                                                                            <img src="{{ asset('storage/' . $submission->$field) }}"
+                                                                                class="img-thumbnail"
+                                                                                style="width: 90px; height: 90px; object-fit: cover;">
+                                                                        </a>
+                                                                        <small
+                                                                            class="text-muted">{{ $label }}</small>
+                                                                    </div>
+                                                                @endif
+                                                            @endforeach
 
-                                                        @else
-                                                            {{-- Jika foto --}}
-                                                            <div class="d-flex flex-wrap gap-3">
-
-                                                                @foreach (['before_photo' => 'Before', 'process_photo' => 'Process', 'after_photo' => 'After'] as $field => $label)
-                                                                    @if (!empty($submission->$field))
-                                                                        <div class="text-center">
-                                                                            <a href="#" class="previewFile d-block"
-                                                                                data-file="{{ asset('storage/' . $submission->$field) }}">
-                                                                                <img src="{{ asset('storage/' . $submission->$field) }}"
-                                                                                    class="img-thumbnail"
-                                                                                    style="width: 90px; height: 90px; object-fit: cover;">
-                                                                            </a>
-                                                                            <small
-                                                                                class="text-muted">{{ $label }}</small>
-                                                                        </div>
-                                                                    @endif
-                                                                @endforeach
-
-                                                            </div>
+                                                        </div>
                                                     @endif
                                                 </div>
                                             @endforeach
@@ -585,7 +585,7 @@
                                                 ⚠ Silakan unggah hasil tugas kantor Anda.
                                             </p>
                                             <form action="{{ route('wla.submitTask', $wla_task->id) }}" method="POST"
-                                                enctype="multipart/form-data">
+                                                enctype="multipart/form-data" id="submitTaskForm">
                                                 @csrf
 
                                                 <label for="durasi">Durasi</label>
@@ -595,9 +595,14 @@
                                                 <label for="files">Upload File Pengumpulan</label>
                                                 <input type="file" name="files[]" multiple class="form-control">
 
-                                                <label for="keterangan">Keterangan</label>
-                                                <input type="text" name="keterangan" id="keterangan"
-                                                    class="form-control">
+                                                {{-- Text Editor --}}
+                                                <div>
+                                                    <div class="card">
+                                                        <label>Keterangan</label>
+                                                        <div id="bubbleEditor"></div>
+                                                    </div>
+                                                    <input type="hidden" name="keterangan" id="keterangan">
+                                                </div>
 
                                                 <input type="hidden" name="task_start_time" class="taskStartTime">
                                                 <input type="hidden" name="task_end_time" class="taskEndTime">
@@ -695,12 +700,32 @@
     <script src="{{ asset('assets/libs/choices.js/public/assets/scripts/choices.min.js') }}"></script>
     <script src="{{ asset('assets/js/pages/profile-setting.init.js') }}"></script>
     <!-- App js -->
+    <script src="https://cdn.quilljs.com/1.3.7/quill.min.js"></script>
+    <script src="{{ asset('assets/libs/quill/quill.js') }}"></script>
+    <script src="{{ asset('assets/js/form/form-editor.init.js') }}"></script>
     <script type="module" src="{{ asset('assets/js/app.js') }}"></script>
     <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
 
-
     <script>
+        // Text Editor
+        document.addEventListener('DOMContentLoaded', function() {
+            if (typeof Quill === 'undefined') return;
+            var quill = new Quill('#bubbleEditor', {
+                theme: 'bubble',
+                placeholder: 'Tulis keterangan...'
+            });
+
+            quill.setContents([]); // ⬅️ ini kuncinya
+
+            var form = document.getElementById('submitTaskForm');
+            var hiddenInput = document.getElementById('keterangan');
+
+            form.addEventListener('submit', function() {
+                hiddenInput.value = quill.root.innerHTML;
+            });
+        });
+
         document.addEventListener('DOMContentLoaded', function() {
 
             /* =========================================================

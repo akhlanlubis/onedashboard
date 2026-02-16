@@ -23,7 +23,51 @@ use App\Http\Controllers\RolePermissionController;
 use App\Http\Controllers\HRD\EmployeeManagementController;
 use App\Http\Controllers\EmployeeRequestApprovalController;
 
+
+Route::get('/test-lokasi', function () {
+    try {
+        $data = DB::connection('firebird')
+            ->select('SELECT NAMALOKASI FROM MASTERLOKASIABSENANDROID');
+
+        return [
+            'status' => 'SUCCESS',
+            'total' => count($data),
+            'data' => $data
+        ];
+    } catch (\Exception $e) {
+        return [
+            'status' => 'ERROR',
+            'message' => $e->getMessage()
+        ];
+    }
+});
+
+
+
+
+
+
+
+
+
+
+
+
+
+// Route::get('/', function () {
+//     return redirect()->route('login');
+// });
 Route::get('/', function () {
+    if (Auth::check()) {
+        $user = Auth::user();
+
+        if ($user->role_id != 1 && $user->status == true) {
+            return redirect()->route('dashboard.admin');
+        }
+
+        return redirect()->route('dashboard');
+    }
+
     return redirect()->route('login');
 });
 
@@ -95,6 +139,28 @@ Route::middleware('auth')->group(function () {
         Route::get('/performance_management/task/{wlaTask}', [DashboardController::class, 'showTask'])->name('performance_management.task.show');
 
 
+
+        Route::get(
+            '/performance/detail-p1/{nik}',
+            [DashboardHrdController::class, 'detailP1']
+        )->name('hrd.performance.detail.p1');
+
+
+        Route::get(
+            '/performance/detail-p3/{nik}',
+            [DashboardHrdController::class, 'detailP3']
+        )->name('hrd.performance.detail.p3');
+
+
+
+
+
+
+
+
+
+
+
         // Start Tambah Fitur Edit + Delete + Tambah File -> Ekin
         Route::put(
             '/performance_management/task/{wlaTask}/submission/{submission}/file',
@@ -118,6 +184,10 @@ Route::middleware('auth')->group(function () {
         Route::get('/report', [DashboardHrdController::class, 'report'])->name('report');
         Route::get('/folder/{path}', [DashboardHrdController::class, 'reportDetail'])->name('folder');
         Route::get('/hrd/reports/{path}', [DashboardHrdController::class, 'reportIndex'])->name('hrd.reports');
+
+        // Detail Report Test DISC dan Hitung Cepat
+        Route::get('/hrd/reports/result_test/{user_id}', [DashboardHrdController::class, 'discDetail']);
+        Route::get('/hrd/reports/math-detail/{user_id}', [DashboardHrdController::class, 'mathDetail']);
 
         // Leave & Permissions
         Route::get('/leave_permission', [DashboardController::class, 'indexLeave'])->name('leave_permission');
@@ -146,6 +216,20 @@ Route::middleware('auth')->group(function () {
         Route::get('/role-permissions', [RolePermissionController::class, 'index'])->name('role_permissions.index');
         Route::get('/role-permissions/{role}', [RolePermissionController::class, 'getPermissions']);
         Route::post('/role-permissions', [RolePermissionController::class, 'store'])->name('role_permissions.store');
+
+
+        Route::get('/absensi', [DashboardController::class, 'indexabsensi'])->name('absensi.index');
+        Route::post('/absensi/store', [DashboardController::class, 'storeabsensi'])->name('absensi.store');
+        Route::put('/absensi/update/{kode}', [DashboardController::class, 'updateabsensi'])->name('absensi.update');
+
+
+        Route::get('/tes_beton', [DashboardController::class, 'indextesbeton'])->name('tesbeton.index');
+        Route::get('/tesbeton/detail/{KODEJADWAL}',[DashboardController::class, 'detailtesbeton'])->name('tesbeton.detail');
+
+
+
+
+
 
         // Ticketing
         Route::get('/ticketing', [DashboardController::class, 'indexticketing'])->name('ticketing.index');

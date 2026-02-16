@@ -35,25 +35,6 @@
                     </div>
                 </div>
             </div>
-            <div class="col-12">
-                <div class="card">
-                    <div class="card-header">
-                        <h5 class="card-title mb-0">Bubble Editor</h5>
-                    </div>
-                    <div class="card-body">
-                        <p class="text-muted mb-4">Create a basic date picker by initializing Flatpickr with
-                            <code>flatpickr("#basic-picker")</code> to allow users to select a single date from a calendar.
-                        </p>
-
-                        <div id="bubbleEditor">
-                            <h3>Hello World!</h3>
-                            <p>Some initial <strong>bold</strong> text</p>
-                            <p><br /></p>
-                        </div>
-
-                    </div>
-                </div>
-            </div>
         </div><!--End row-->
     </div><!--End container-fluid-->
     </main><!--End app-wrapper-->

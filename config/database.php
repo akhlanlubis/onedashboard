@@ -112,6 +112,14 @@ return [
             // 'encrypt' => env('DB_ENCRYPT', 'yes'),
             // 'trust_server_certificate' => env('DB_TRUST_SERVER_CERTIFICATE', 'false'),
         ],
+'firebird' => [
+    'driver'   => 'firebird',
+    'host'     => env('FIREBIRD_HOST'),
+    'database' => env('FIREBIRD_HOST') . ':' . env('FIREBIRD_DATABASE'),
+    'username' => env('FIREBIRD_USERNAME'),
+    'password' => env('FIREBIRD_PASSWORD'),
+    'charset'  => 'UTF8',
+],
 
     ],
 
@@ -179,5 +187,8 @@ return [
         ],
 
     ],
+
+
+
 
 ];

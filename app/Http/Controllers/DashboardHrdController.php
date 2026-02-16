@@ -2,20 +2,21 @@
 
 namespace App\Http\Controllers;
 
-use App\Mail\ApplicantMail;
-use App\Mail\ApplicantStatusMail;
-use App\Models\Division;
-use App\Models\DivisionIndicator;
-use App\Models\Employee;
-use App\Models\EmployeeApplicant;
-use App\Models\Evaluation;
-use App\Models\Indicator;
-use App\Models\Organization;
-use App\Models\Position;
-use App\Models\WorkExperience;
 use Carbon\Carbon;
+use App\Models\Division;
+use App\Models\Employee;
+use App\Models\Position;
+use App\Models\Indicator;
+use App\Models\Evaluation;
+use App\Mail\ApplicantMail;
+use App\Models\Organization;
 use Illuminate\Http\Request;
+use App\Models\WorkExperience;
+use App\Mail\ApplicantStatusMail;
+use App\Models\DivisionIndicator;
+use App\Models\EmployeeApplicant;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
 
 class DashboardHrdController extends Controller
@@ -420,7 +421,7 @@ class DashboardHrdController extends Controller
 
         $data = Employee::query()
             ->join('users', 'users.id', '=', 'employees.user_id')
-            ->join('positions', 'positions.id', '=', 'employees.position_id')
+            // ->join('positions', 'positions.id', '=', 'employees.position_id')
             ->where('AKTIF', 'Y')
             ->where('BKNKARYAWAN', 'N')
             ->where('user_id', '!=', 21)
@@ -440,12 +441,47 @@ class DashboardHrdController extends Controller
             // P1
             ->selectSub(function ($q) use ($month, $year) {
                 $q->from('evaluations as T')
-                    ->selectRaw('SUM(CAST(T.NILAI AS DOUBLE PRECISION)) / COUNT(*)')
+                    ->selectRaw('SUM(CAST(T.NILAI AS DECIMAL(10,2))) / COUNT(*)')
                     ->whereColumn('T.NIK', 'users.nik')
                     ->where('T.TIPEPENILAI', 'P1')
                     ->whereMonth('T.BULAN', $month)
                     ->whereYear('T.BULAN', $year);
             }, 'P1')
+
+            // Total yg harus dinilai P1
+            ->selectSub(function ($q) {
+                $q->from('employees as e')
+                    ->selectRaw('COUNT(*)')
+                    ->whereColumn('e.PENILAI_1', 'users.nik');
+            }, 'total_dinilai')
+
+            // Total yg sudah dinilai P1
+            ->selectSub(function ($q) use ($month, $year) {
+                $q->from('evaluations as ev')
+                    ->selectRaw('COUNT(DISTINCT ev.NIK)')
+                    ->whereColumn('ev.NIKPENILAI', 'users.nik')
+                    ->where('ev.TIPEPENILAI', 'P1')
+                    ->whereMonth('ev.BULAN', $month)
+                    ->whereYear('ev.BULAN', $year);
+            }, 'sudah_dinilai')
+
+            // Total yg harus dinilai P3
+            ->selectSub(function ($q) {
+                $q->from('employees as e')
+                    ->selectRaw('COUNT(*)')
+                    ->whereColumn('e.PENILAI_3', 'users.nik');
+            }, 'total_dinilai_p3')
+
+            // Total yg sudah dinilai P3
+            ->selectSub(function ($q) use ($month, $year) {
+                $q->from('evaluations as ev')
+                    ->join('employees as e', 'e.nik', '=', 'ev.NIK')
+                    ->selectRaw('COUNT(DISTINCT ev.NIK)')
+                    ->whereColumn('ev.NIKPENILAI', 'users.nik')
+                    ->where('ev.TIPEPENILAI', 'P3')
+                    ->whereMonth('ev.BULAN', $month)
+                    ->whereYear('ev.BULAN', $year);
+            }, 'sudah_dinilai_p3')
 
             // ->selectSub(function ($q) use ($month, $year) {
             //     $q->from('wla_task_assessments as T')
@@ -466,7 +502,7 @@ class DashboardHrdController extends Controller
             // P3
             ->selectSub(function ($q) use ($month, $year) {
                 $q->from('evaluations as T')
-                    ->selectRaw('SUM(CAST(T.NILAI AS DOUBLE PRECISION)) / COUNT(*)')
+                    ->selectRaw('SUM(CAST(T.NILAI AS DECIMAL(10,2))) / COUNT(*)')
                     ->whereColumn('T.NIK', 'users.nik')
                     ->where('T.TIPEPENILAI', 'P3')
                     ->whereMonth('T.BULAN', $month)
@@ -533,17 +569,76 @@ class DashboardHrdController extends Controller
                     'CATATANP1' => $row->CATATANP1,
                     'CATATANP2' => $row->CATATANP2,
                     'CATATANP3' => $row->CATATANP3,
+                    'total_dinilai' => $row->total_dinilai,
+                    'sudah_dinilai' => $row->sudah_dinilai,
+                    'total_dinilai_p3' => $row->total_dinilai_p3,
+                    'sudah_dinilai_p3' => $row->sudah_dinilai_p3
                 ];
             });
 
+        $penilai_1 = $data->where('total_dinilai', '>', 0)->values();
+        $penilai_3 = $data->where('total_dinilai_p3', '>', 0)->values();
+
         return view('dashboard.hrd.attendance.index', [
             'performance_indicators' => $data,
+            'penilai_1' => $penilai_1,
+            'penilai_3' => $penilai_3,
             // 'indicator_individuals' => Indicator::where('type', 'individu')->get(),
             'indicator_teams' => DivisionIndicator::with('indicator', 'position')->whereHas('indicator')->get(),
             'divisions' => Division::all(),
             'positions' => Position::all(),
             'evaluations' => Evaluation::whereMonth('BULAN', Carbon::now()->subMonth()->format('m'))->whereYear('BULAN', Carbon::now()->subMonth()->format('Y'))->get(),
         ]);
+    }
+
+    public function detailP1($nik)
+    {
+        $bawahan = Employee::with('user')
+            ->where('PENILAI_1', $nik)
+            ->get();
+
+        $evaluasi = DB::table('evaluations')
+            ->where('TIPEPENILAI', 'P1')
+            ->where('NIKPENILAI', $nik)
+            ->pluck('NIK')
+            ->unique()
+            ->map(fn($v) => trim($v))
+            ->toArray();
+        $result = $bawahan->map(function ($item) use ($evaluasi) {
+            $nikUser = $item->user->nik ?? null;
+            $status = in_array($nikUser, $evaluasi);
+            return [
+                'nik'    => $nikUser,
+                'name'   => $item->user->name ?? '-',
+                'status' => $status ? 'Sudah Dinilai' : 'Belum Dinilai'
+            ];
+        });
+        return response()->json($result->values());
+    }
+
+    public function detailP3($nik)
+    {
+        $bawahan = Employee::with('user')
+            ->where('PENILAI_3', $nik)
+            ->get();
+
+        $evaluasi = DB::table('evaluations')
+            ->where('TIPEPENILAI', 'P3')
+            ->where('NIKPENILAI', $nik)
+            ->pluck('NIK')
+            ->unique()
+            ->map(fn($v) => trim($v))
+            ->toArray();
+        $result = $bawahan->map(function ($item) use ($evaluasi) {
+            $nikUser = $item->user->nik ?? null;
+            $status = in_array($nikUser, $evaluasi);
+            return [
+                'nik'    => $nikUser,
+                'name'   => $item->user->name ?? '-',
+                'status' => $status ? 'Sudah Dinilai' : 'Belum Dinilai'
+            ];
+        });
+        return response()->json($result->values());
     }
 
     // Detail Attendance Function
@@ -571,7 +666,7 @@ class DashboardHrdController extends Controller
             // P1
             ->selectSub(function ($q) use ($month, $year) {
                 $q->from('evaluations as T')
-                    ->selectRaw('SUM(CAST(T.NILAI AS DOUBLE PRECISION)) / COUNT(*)')
+                    ->selectRaw('SUM(CAST(T.NILAI AS DECIMAL(10,2))) / COUNT(*)')
                     ->whereColumn('T.NIK', 'users.nik')
                     ->where('T.TIPEPENILAI', 'P1')
                     ->whereMonth('T.BULAN', $month)
@@ -600,7 +695,7 @@ class DashboardHrdController extends Controller
             // P3
             ->selectSub(function ($q) use ($month, $year) {
                 $q->from('evaluations as T')
-                    ->selectRaw('SUM(CAST(T.NILAI AS DOUBLE PRECISION)) / COUNT(*)')
+                    ->selectRaw('SUM(CAST(T.NILAI AS DECIMAL(10,2))) / COUNT(*)')
                     ->whereColumn('T.NIK', 'users.nik')
                     ->where('T.TIPEPENILAI', 'P3')
                     ->whereMonth('T.BULAN', $month)
@@ -781,9 +876,144 @@ class DashboardHrdController extends Controller
                 'rataPerPenilai' => $rataPerPenilai,
                 'bulan' => Carbon::now()->subMonth()->translatedFormat('F Y'),
             ]);
+        } elseif ($path == 'hasil_tes') {
+            return $this->result();
         } else {
             abort(404, 'Report not found.');
         }
+    }
+
+    // Start Report Test + Line 785-786
+    public function result()
+    {
+        $disc = $this->reportDiscResult();
+        $math = $this->reportMathResult();
+        return view('dashboard.hrd.reports.result_test', [
+            'disc'      => $disc,
+            'karyawan'  => $math['karyawan'],
+            'operasional'  => $math['operasional'],
+        ]);
+    }
+
+    // Report DISC
+    private function reportDiscResult()
+    {
+        $response = Http::get('http://localhost/hrd_farika/index.php/api/resultdisc');
+        if (!$response->successful()) {
+            abort(502);
+        }
+
+        $data = collect($response->json()['data']);
+        $fromDate = request('from_date');
+        $toDate   = request('to_date');
+        $data = $data->filter(function ($item) use ($fromDate, $toDate) {
+            if (empty($item['created_at'])) {
+                return false;
+            }
+            $date = Carbon::parse($item['created_at'])->startOfDay();
+            if ($fromDate && $date->lt(Carbon::parse($fromDate)->startOfDay())) {
+                return false;
+            }
+            if ($toDate && $date->gt(Carbon::parse($toDate)->endOfDay())) {
+                return false;
+            }
+            return true;
+        });
+
+        $data = $data->map(function ($item) {
+            $item['created_at'] = Carbon::parse($item['created_at'])->format('d-m-Y');
+            return $item;
+        });
+        return $data->values();
+    }
+
+
+    // Detail Report DISC
+    public function discDetail($user_id)
+    {
+        $response = Http::get(
+            'http://localhost/hrd_farika/index.php/api/disc',
+            ['user_id' => $user_id]
+        );
+        if (!$response->successful()) {
+            return response()->json([
+                'status' => false,
+                'message' => 'Gagal mengambil data DISC'
+            ], 502);
+        }
+        return response()->json([
+            'status' => true,
+            'data'   => $response->json('data')
+        ]);
+    }
+
+    // Report Hitung Cepat
+    private function reportMathResult()
+    {
+        $response = Http::get('http://localhost/hrd_farika/index.php/api/indexmath');
+        if (!$response->successful()) {
+            abort(502);
+        }
+        $data = collect($response->json()['data']);
+        $fromDate = request('from_date');
+        $toDate   = request('to_date');
+        $data = $data->filter(function ($item) use ($fromDate, $toDate) {
+            $date = Carbon::parse($item['created_at'])->startOfDay();
+            if ($fromDate && $date->lt(Carbon::parse($fromDate)->startOfDay())) {
+                return false;
+            }
+            if ($toDate && $date->gt(Carbon::parse($toDate)->endOfDay())) {
+                return false;
+            }
+            return true;
+        });
+
+        $karyawan = $data
+            ->where('role', 'karyawan')
+            ->groupBy('user_id')
+            ->map(function ($items, $userId) {
+                return [
+                    'user_id'      => $userId,
+                    'jumlah_benar' => $items->sum('isCorrect'),
+                    'created_at'   => Carbon::parse($items->first()['created_at'])->format('d-m-Y'),
+                ];
+            })->values();
+
+        $operasional = $data
+            ->where('role', 'operasional')
+            ->map(function ($item) {
+                return [
+                    'user_id'         => $item['user_id'],
+                    'correct_answers' => $item['correct_answers'],
+                    'score'           => $item['score'],
+                    'total_questions' => $item['total_questions'],
+                    'created_at'      => Carbon::parse($item['created_at'])->format('d-m-Y'),
+                ];
+            })->values();
+
+        return [
+            'karyawan'    => $karyawan,
+            'operasional' => $operasional,
+        ];
+    }
+
+    // Detail Hitung Cepat
+    public function mathDetail($userId)
+    {
+        $response = Http::get(
+            'http://localhost/hrd_farika/index.php/api/indexdetailmath',
+            ['user_id' => $userId]
+        );
+
+        if (!$response->successful()) {
+            return response()->json(['data' => []], 502);
+        }
+        $data = collect($response->json()['data'] ?? []);
+        $karyawan = $data->where('role', 'karyawan')->values();
+
+        return response()->json([
+            'data' => $karyawan
+        ]);
     }
     // End of Report
 }

@@ -276,6 +276,7 @@ Buat relasi antara model
             return $this->hasMany(Vote::class);
         }
 
+==============================================================================================================================================================
 
 # Halaman Ticketing
 
@@ -662,6 +663,7 @@ Buat relasi antara model
         Route::get('/ticketing', [ApiController::class, 'indexTicketing']);
         Route::get('/ticketing/{id}', [ApiController::class, 'indexTicketingById']);
 
+==============================================================================================================================================================
 
 # Fitur Edit Submit Tugas
 
@@ -1061,6 +1063,7 @@ Buat relasi antara model
             return $this->belongsTo(WorkOrder::class, 'spk_id');
         }
 
+==============================================================================================================================================================
 
 # Redesign Attendance Management
 
@@ -1196,4 +1199,364 @@ Menambahkan beberapa public function: (line 2154-2279)
                 'totalKaryawanAktif' => $totalKaryawanAktif,
                 'ms_attendance_locations' => MsAttendanceLocation::orderBy('location_name')->get(),
             ]);
+        }
+
+==============================================================================================================================================================
+
+# Report Tes Wajib Bulanan lewat API dari CI
+
+## Test Math
+
+### Blade
+
+Tambahkan blade :
+1. Halaman Report Hasil Tes
+
+        dashboard\hrd\reports\result_test.blade.php
+
+2. Tambahan js, lokasi public\assets\js\table\datatable.init.js untuk fitur search dan export(line 118-143)
+
+        document.addEventListener('DOMContentLoaded', function () {
+            let table = new DataTable('#table1', {
+                dom: 'Bfrtip',
+                buttons: [
+                    'excel', 'print'
+                ]
+            });
+        });
+
+        document.addEventListener('DOMContentLoaded', function () {
+            let table = new DataTable('#table2', {
+                dom: 'Bfrtip',
+                buttons: [
+                    'excel', 'print'
+                ]
+            });
+        });
+
+        document.addEventListener('DOMContentLoaded', function () {
+            let table = new DataTable('#table3', {
+                dom: 'Bfrtip',
+                buttons: [
+                    'excel', 'print'
+                ]
+            });
+        });
+
+### Controller -> DashboardHrdController (Line 792-924)
+
+1. Tambahkan pada public function reportIndex untuk return ke halaman result_test.blade.php melalui public function result
+
+        elseif ($path == 'hasil_tes') {
+            return $this->result();
+        }
+
+2. public function result
+
+        public function result()
+        {
+            $disc = $this->reportDiscResult();
+            $math = $this->reportMathResult();
+            return view('dashboard.hrd.reports.result_test', [
+                'disc'      => $disc,
+                'karyawan'  => $math['karyawan'],
+                'operasional'  => $math['operasional'],
+            ]);
+        }
+
+3. Report DISC
+
+        private function reportDiscResult()
+        {
+            $response = Http::get('http://localhost/hrd_farika/index.php/api/resultdisc');
+            if (!$response->successful()) {
+                abort(502);
+            }
+            $data = collect($response->json()['data']);
+            $fromDate = request('from_date');
+            $toDate   = request('to_date');
+            $data = $data->filter(function ($item) use ($fromDate, $toDate) {
+                if (empty($item['created_at'])) {
+                    return false;
+                }
+                $date = Carbon::parse($item['created_at'])->startOfDay();
+                if ($fromDate && $date->lt(Carbon::parse($fromDate)->startOfDay())) {
+                    return false;
+                }
+                if ($toDate && $date->gt(Carbon::parse($toDate)->endOfDay())) {
+                    return false;
+                }
+                return true;
+            });
+            $data = $data->map(function ($item) {
+                $item['created_at'] = Carbon::parse($item['created_at'])->format('d-m-Y');
+                return $item;
+            });
+            return $data->values();
+        }
+
+4. Detail Report DISC
+
+        public function discDetail($user_id)
+        {
+            $response = Http::get(
+                'http://localhost/hrd_farika/index.php/api/disc',
+                ['user_id' => $user_id]
+            );
+            if (!$response->successful()) {
+                return response()->json([
+                    'status' => false,
+                    'message' => 'Gagal mengambil data DISC'
+                ], 502);
+            }
+            return response()->json([
+                'status' => true,
+                'data'   => $response->json('data')
+            ]);
+        }
+
+5. Report Hitung Cepat
+
+        private function reportMathResult()
+        {
+            $response = Http::get('http://localhost/hrd_farika/index.php/api/indexmath');
+            if (!$response->successful()) {
+                abort(502);
+            }
+            $data = collect($response->json()['data']);
+            $fromDate = request('from_date');
+            $toDate   = request('to_date');
+            $data = $data->filter(function ($item) use ($fromDate, $toDate) {
+                $date = Carbon::parse($item['created_at'])->startOfDay();
+                if ($fromDate && $date->lt(Carbon::parse($fromDate)->startOfDay())) {
+                    return false;
+                }
+                if ($toDate && $date->gt(Carbon::parse($toDate)->endOfDay())) {
+                    return false;
+                }
+                return true;
+            });
+            $karyawan = $data
+                ->where('role', 'karyawan')
+                ->groupBy('user_id')
+                ->map(function ($items, $userId) {
+                    return [
+                        'user_id'      => $userId,
+                        'jumlah_benar' => $items->sum('isCorrect'),
+                        'created_at'   => Carbon::parse($items->first()['created_at'])->format('d-m-Y'),
+                    ];
+                })->values();
+            $operasional = $data
+                ->where('role', 'operasional')
+                ->map(function ($item) {
+                    return [
+                        'user_id'         => $item['user_id'],
+                        'correct_answers' => $item['correct_answers'],
+                        'score'           => $item['score'],
+                        'total_questions' => $item['total_questions'],
+                        'created_at'      => Carbon::parse($item['created_at'])->format('d-m-Y'),
+                    ];
+                })->values();
+            return [
+                'karyawan'    => $karyawan,
+                'operasional' => $operasional,
+            ];
+        }
+
+6. Detail Hitung Cepat
+
+        public function mathDetail($userId)
+        {
+            $response = Http::get(
+                'http://localhost/hrd_farika/index.php/api/indexdetailmath',
+                ['user_id' => $userId]
+            );
+            if (!$response->successful()) {
+                return response()->json(['data' => []], 502);
+            }
+            $data = collect($response->json()['data'] ?? []);
+            $karyawan = $data->where('role', 'karyawan')->values();
+            return response()->json([
+                'data' => $karyawan
+            ]);
+        }
+
+## Pada web.php
+Menambahkan beberapa route, seperti: (Line 136-137)
+
+1. Detail Report Test DISC 
+
+        Route::get('/hrd/reports/result_test/{user_id}',[DashboardHrdController::class, 'discDetail']);
+
+2. Detail Report Test Hitung Cepat
+
+        Route::get('/hrd/reports/math-detail/{user_id}',[DashboardHrdController::class, 'mathDetail']);
+
+==============================================================================================================================================================
+
+# Tambah Tab Daftar P1 $ P3 pada Peformance Management
+
+## Blade
+Lokasi code pada:
+
+        views\dashboard\hrd\attendance\index.blade.php
+
+Tambahan pada untuk Datatables
+Lokasi code:
+
+        public\assets\js\table\datatable.init.js
+
+Line 127-143
+
+        document.addEventListener('DOMContentLoaded', function () {
+            let table = new DataTable('#table2', {
+                dom: 'Bfrtip',
+                buttons: [
+                    'excel', 'print'
+                ]
+            });
+        });
+
+        document.addEventListener('DOMContentLoaded', function () {
+            let table = new DataTable('#table3', {
+                dom: 'Bfrtip',
+                buttons: [
+                    'excel', 'print'
+                ]
+            });
+        });
+
+## Controller
+Lokasi code pada:
+
+        Controllers\DashboardHrdController.php
+
+Rincian:
+Pada public function performance
+1. Line 451-484
+        
+        // Total yg harus dinilai P1
+        ->selectSub(function ($q) {
+            $q->from('employees as e')
+                ->selectRaw('COUNT(*)')
+                ->whereColumn('e.PENILAI_1', 'users.nik');
+        }, 'total_dinilai')
+
+        // Total yg sudah dinilai P1
+        ->selectSub(function ($q) use ($month, $year) {
+            $q->from('evaluations as ev')
+                ->selectRaw('COUNT(DISTINCT ev.NIK)')
+                ->whereColumn('ev.NIKPENILAI', 'users.nik')
+                ->where('ev.TIPEPENILAI', 'P1')
+                ->whereMonth('ev.BULAN', $month)
+                ->whereYear('ev.BULAN', $year);
+        }, 'sudah_dinilai')
+
+        // Total yg harus dinilai P3
+        ->selectSub(function ($q) {
+            $q->from('employees as e')
+                ->selectRaw('COUNT(*)')
+                ->whereColumn('e.PENILAI_3', 'users.nik');
+        }, 'total_dinilai_p3')
+
+        // Total yg sudah dinilai P3
+        ->selectSub(function ($q) use ($month, $year) {
+            $q->from('evaluations as ev')
+                ->join('employees as e', 'e.nik', '=', 'ev.NIK')
+                ->selectRaw('COUNT(DISTINCT ev.NIK)')
+                ->whereColumn('ev.NIKPENILAI', 'users.nik')
+                ->where('ev.TIPEPENILAI', 'P3')
+                ->whereMonth('ev.BULAN', $month)
+                ->whereYear('ev.BULAN', $year);
+        }, 'sudah_dinilai_p3')
+
+2. Edit Code Line 559-592
+
+                ->map(function ($row) {
+                    return [
+                        'NIK' => $row->user->nik ?? '-',
+                        'NAMA' => $row->user->name ?? '-',
+                        'JABATAN' => $row->position->name ?? '-',
+                        'LOKASI' => $row->LOKASI,
+                        'P1' => $row->P1,
+                        'P2' => $row->P2,
+                        'P3' => $row->P3,
+                        'ABSENSI' => $row->ABSENSI,
+                        'CATATANP1' => $row->CATATANP1,
+                        'CATATANP2' => $row->CATATANP2,
+                        'CATATANP3' => $row->CATATANP3,
+                        'total_dinilai' => $row->total_dinilai,
+                        'sudah_dinilai' => $row->sudah_dinilai,
+                        'total_dinilai_p3' => $row->total_dinilai_p3,
+                        'sudah_dinilai_p3' => $row->sudah_dinilai_p3
+                    ];
+                });
+
+            $penilai_1 = $data->where('total_dinilai', '>', 0)->values();
+            $penilai_3 = $data->where('total_dinilai_p3', '>', 0)->values();
+
+            return view('dashboard.hrd.attendance.index', [
+                'performance_indicators' => $data,
+                'penilai_1' => $penilai_1,
+                'penilai_3' => $penilai_3,
+                // 'indicator_individuals' => Indicator::where('type', 'individu')->get(),
+                'indicator_teams' => DivisionIndicator::with('indicator', 'position')->whereHas('indicator')->get(),
+                'divisions' => Division::all(),
+                'positions' => Position::all(),
+                'evaluations' => Evaluation::whereMonth('BULAN', Carbon::now()->subMonth()->format('m'))->whereYear('BULAN', Carbon::now()->subMonth()->format('Y'))->get(),
+            ]);
+        }
+
+3. public function detailP1 -> Line 594 - 617
+
+        public function detailP1($nik)
+        {
+            $bawahan = Employee::with('user')
+                ->where('PENILAI_1', $nik)
+                ->get();
+
+            $evaluasi = DB::table('evaluations')
+                ->where('TIPEPENILAI', 'P1')
+                ->where('NIKPENILAI', $nik)
+                ->pluck('NIK')
+                ->unique()
+                ->map(fn($v) => trim($v))
+                ->toArray();
+            $result = $bawahan->map(function ($item) use ($evaluasi) {
+                $nikUser = $item->user->nik ?? null;
+                $status = in_array($nikUser, $evaluasi);
+                return [
+                    'nik'    => $nikUser,
+                    'name'   => $item->user->name ?? '-',
+                    'status' => $status ? 'Sudah Dinilai' : 'Belum Dinilai'
+                ];
+            });
+            return response()->json($result->values());
+        }
+
+4. public function detailP3 -> Line 619-642
+
+        public function detailP3($nik)
+        {
+            $bawahan = Employee::with('user')
+                ->where('PENILAI_3', $nik)
+                ->get();
+
+            $evaluasi = DB::table('evaluations')
+                ->where('TIPEPENILAI', 'P3')
+                ->where('NIKPENILAI', $nik)
+                ->pluck('NIK')
+                ->unique()
+                ->map(fn($v) => trim($v))
+                ->toArray();
+            $result = $bawahan->map(function ($item) use ($evaluasi) {
+                $nikUser = $item->user->nik ?? null;
+                $status = in_array($nikUser, $evaluasi);
+                return [
+                    'nik'    => $nikUser,
+                    'name'   => $item->user->name ?? '-',
+                    'status' => $status ? 'Sudah Dinilai' : 'Belum Dinilai'
+                ];
+            });
+            return response()->json($result->values());
         }

@@ -114,3 +114,30 @@ document.addEventListener('DOMContentLoaded', function () {
         ]
     });
 });
+
+document.addEventListener('DOMContentLoaded', function () {
+    let table = new DataTable('#table1', {
+        dom: 'Bfrtip',
+        buttons: [
+            'excel', 'print'
+        ]
+    });
+});
+
+document.addEventListener('DOMContentLoaded', function () {
+    let table = new DataTable('#table2', {
+        dom: 'Bfrtip',
+        buttons: [
+            'excel', 'print'
+        ]
+    });
+});
+
+document.addEventListener('DOMContentLoaded', function () {
+    let table = new DataTable('#table3', {
+        dom: 'Bfrtip',
+        buttons: [
+            'excel', 'print'
+        ]
+    });
+});

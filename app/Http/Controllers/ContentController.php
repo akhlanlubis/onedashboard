@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Helpers\LogHelper;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Auth; 
@@ -16,14 +17,16 @@ class ContentController extends Controller
 
         // Pastikan segment kedua ada
         if (!$table) {
-            return response()->json(['error' => 'No table specified.'], 400);
+            // return response()->json(['error' => 'No table specified.'], 400);
+            return abort(403, 'Bad Request');
         }
 
         // Cek apakah tabel ada
         if (!Schema::hasTable($table)) {
-            return response()->json([
-                'error' => "Table '$table' not found."
-            ], 404);
+            // return response()->json([
+            //     'error' => "Table '$table' not found."
+            // ], 404);
+            return abort(404, 'Not Found');
         }
 
         // ambil semua kolom yang ada di tabel
@@ -62,14 +65,14 @@ class ContentController extends Controller
             'families' => 'dashboard.employee.families.index',
             'evaluations' => 'dashboard.hrd.performance_management.evaluations',
             'job_applications' => 'dashboard.hrd.job_vacancies.index',
-            'companies' => 'dashboard.company.index'
+            // 'companies' => 'dashboard.company.index'
         ];
 
         $viewsAjax = [
             'employees' => 'dashboard.hrd.employee_management.partials.data',
             'companies' => 'dashboard.company.partials.data',
             'divisions' => 'dashboard.division.partials.data',
-            'companies' => 'dashboard.company.partials.data'
+            // 'companies' => 'dashboard.company.partials.data'
         ];
 
         // ambil view berdasarkan tabel
@@ -83,6 +86,11 @@ class ContentController extends Controller
             ]);
         }
 
+        LogHelper::add(
+        "Index $table",
+        "Mengakses halaman index $table",
+        );
+
         // kirim variabel dengan nama dinamis
         return view($view, [
             $table => $data, // contoh: ['employees' => $data]
@@ -94,14 +102,16 @@ class ContentController extends Controller
 
         // Pastikan segment kedua ada
         if (!$table) {
-            return response()->json(['error' => 'No table specified.'], 400);
+            // return response()->json(['error' => 'No table specified.'], 400);
+            return abort(403, 'Bad Request');
         }
 
         // Cek apakah tabel ada
         if (!Schema::hasTable($table)) {
-            return response()->json([
-                'error' => "Table '$table' not found."
-            ], 404);
+            // return response()->json([
+            //     'error' => "Table '$table' not found."
+            // ], 404);
+            return abort(404, 'Not Found');
         }
 
         $views = [
@@ -114,6 +124,11 @@ class ContentController extends Controller
         // ambil view berdasarkan tabel
         $view = $views[$table] ?? 'dashboard.default.index';
 
+        LogHelper::add(
+        "Halaman create $table",
+        "Menampilkan halaman create $table",
+        );
+
         return view($view);
     }
 
@@ -122,14 +137,16 @@ class ContentController extends Controller
 
         // Pastikan segment kedua ada
         if (!$table) {
-            return response()->json(['error' => 'No table specified.'], 400);
+            // return response()->json(['error' => 'No table specified.'], 400);
+            return abort(403, 'Bad Request');
         }
 
         // Cek apakah tabel ada
         if (!Schema::hasTable($table)) {
-            return response()->json([
-                'error' => "Table '$table' not found."
-            ], 404);
+            // return response()->json([
+            //     'error' => "Table '$table' not found."
+            // ], 404);
+            return abort(404, 'Not Found');
         }
 
         // Ambil semua kolom di tabel
@@ -156,7 +173,8 @@ class ContentController extends Controller
 
         // Cek apakah ada data yang dikirim
         if (empty($data)) {
-            return response()->json(['error' => 'No valid data provided.'], 400);
+            // return response()->json(['error' => 'No valid data provided.'], 400);
+            return abort(403, 'Bad Request');
         }
 
         // Insert ke database dengan ORM
@@ -172,6 +190,12 @@ class ContentController extends Controller
                 return back()->with('success', 'Data has been created');
             }
 
+            LogHelper::add(
+            "Melakukan create $table",
+            "Melakukan create $table dengan ORM",
+            new $modelClass
+            );
+
             return redirect('/dashboard' . '/' . $table)->with('success', 'Data has been created');
         }
 
@@ -182,12 +206,18 @@ class ContentController extends Controller
         $record = DB::table($table)->insert($data);
 
         if (!$record) {
-            return response()->json(['error' => "Record not found in $table"], 404);
+            // return response()->json(['error' => "Record not found in $table"], 404);
+            return abort(404, 'Not Found');
         }
 
         if ($table == 'indicators') {
             return response()->json(['success' => true, 'message' => 'Data berhasil ditambahkan']);
         }
+
+            LogHelper::add(
+            "Melakukan create $table",
+            "Melakukan create $table dengan Query Builder",
+            );
 
         return redirect('/dashboard' . '/' . $table)->with('success', 'Data has been created');
     }
@@ -198,14 +228,16 @@ class ContentController extends Controller
 
         // Pastikan segment kedua (nama tabel) ada
         if (!$table) {
-            return response()->json(['error' => 'No table specified.'], 400);
+            // return response()->json(['error' => 'No table specified.'], 400);
+            return abort(403, 'Bad Request');
         }
 
         // Cek apakah tabel ada
         if (!Schema::hasTable($table)) {
-            return response()->json([
-                'error' => "Table '$table' not found."
-            ], 404);
+            // return response()->json([
+            //     'error' => "Table '$table' not found."
+            // ], 404);
+            return abort(404, "Table $table not found");
         }
 
         // Cari model
@@ -216,7 +248,9 @@ class ContentController extends Controller
             $record = $modelClass::find($request->segment(3));
 
             if (!$record) {
-                return response()->json(['error' => "Record not found in $table"], 404);
+                // return response()->json(['error' => "Record not found in $table"], 404);
+            return abort(404, "Record not found in $table");
+
             }
 
             // Mapping ke view detail
@@ -232,6 +266,12 @@ class ContentController extends Controller
 
             $view = $views[$table] ?? 'dashboard.default.show';
 
+            LogHelper::add(
+            "Detail $table",
+            "Menampilkan halaman detail $table dengan ORM",
+            new $modelClass
+            );
+
             return view($view, [
                 strtolower(\Illuminate\Support\Str::singular($table)) => $record
             ]);
@@ -241,7 +281,9 @@ class ContentController extends Controller
         $record = DB::table($table)->where('id', $request->segment(3))->first();
 
         if (!$record) {
-            return response()->json(['error' => "Record not found in $table"], 404);
+            // return response()->json(['error' => "Record not found in $table"], 404);
+            return abort(404, "Record not found in $table");
+
         }
         
         // mapping view fallback
@@ -257,6 +299,11 @@ class ContentController extends Controller
 
         $view = $views[$table] ?? 'dashboard.default.show';
 
+            LogHelper::add(
+            "Detail $table",
+            "Menampilkan halaman detail $table dengan Query Builder",
+            );
+
         return view($view, [
             strtolower(\Illuminate\Support\Str::singular($table)) => $record
         ]);
@@ -267,14 +314,16 @@ class ContentController extends Controller
 
         // Pastikan segment kedua (nama tabel) ada
         if (!$table) {
-            return response()->json(['error' => 'No table specified.'], 400);
+            // return response()->json(['error' => 'No table specified.'], 400);
+            return abort(403, 'Bad Request');
         }
 
         // Cek apakah tabel ada
         if (!Schema::hasTable($table)) {
-            return response()->json([
-                'error' => "Table '$table' not found."
-            ], 404);
+            // return response()->json([
+            //     'error' => "Table '$table' not found."
+            // ], 404);
+            return abort(404, "Table $table not found");
         }
 
         // Cari model
@@ -286,7 +335,8 @@ class ContentController extends Controller
             $record = $modelClass::find($request->segment(3));
 
             if (!$record) {
-                return response()->json(['error' => "Record not found in $table"], 404);
+                // return response()->json(['error' => "Record not found in $table"], 404);
+                return abort(404, "Record not found in $table");
             }
 
             // Mapping ke view detail
@@ -298,6 +348,12 @@ class ContentController extends Controller
 
             $view = $views[$table] ?? 'dashboard.default.edit';
 
+            LogHelper::add(
+                "Edit $table",
+                "Menampilkan halaman Edit $table melalui ORM",
+                new $modelClass
+                );
+
             return view($view, [
                 strtolower(\Illuminate\Support\Str::singular($table)) => $record
             ]);
@@ -307,7 +363,8 @@ class ContentController extends Controller
         $record = DB::table($table)->where('id', $request->segment(3))->first();
 
         if (!$record) {
-            return response()->json(['error' => "Record not found in $table"], 404);
+            // return response()->json(['error' => "Record not found in $table"], 404);
+            return abort(404, "Record not found in $table");
         }
 
         // mapping view fallback
@@ -318,6 +375,11 @@ class ContentController extends Controller
             ];
 
         $view = $views[$table] ?? 'dashboard.default.edit';
+
+            LogHelper::add(
+                "Edit $table",
+                "Menampilkan halaman Edit $table melalui Query Builder",
+                );
 
         return view($view, [
             strtolower(\Illuminate\Support\Str::singular($table)) => $record
@@ -330,19 +392,22 @@ class ContentController extends Controller
 
         // Pastikan segment kedua (nama tabel) ada
         if (!$table) {
-            return response()->json(['error' => 'No table specified.'], 400);
+            // return response()->json(['error' => 'No table specified.'], 400);
+            return abort(403, 'Bad Request');
         }
 
         // Cek apakah tabel ada
         if (!Schema::hasTable($table)) {
-            return response()->json([
-                'error' => "Table '$table' not found."
-            ], 404);
+            // return response()->json([
+            //     'error' => "Table '$table' not found."
+            // ], 404);
+            return abort(404, "Table $table not found");
         }
 
         // Pastikan ID ada
         if (!$id) {
-            return response()->json(['error' => 'No record ID provided.'], 400);
+            // return response()->json(['error' => 'No record ID provided.'], 400);
+            return abort(403, 'No record ID provided.');
         }
 
         // Ambil semua kolom dari tabel
@@ -394,6 +459,12 @@ class ContentController extends Controller
             // Update data langsung
             DB::table($table)->where('id', $id)->update($data);
 
+            LogHelper::add(
+                "Update $table",
+                "Melakukan update $table melalui ORM",
+                new $modelClass
+                );
+
             return redirect("/dashboard/$table")->with('success', 'Data has been updated successfully.');
         }
 
@@ -403,7 +474,8 @@ class ContentController extends Controller
         $record = $modelClass::find($id);
 
         if (!$record) {
-            return response()->json(['error' => "Record with ID $id not found."], 404);
+            // return response()->json(['error' => "Record with ID $id not found."], 404);
+            return abort(404, "Record with ID $id not found");
         }
 
         // 🔥 Handle file upload (hapus lama + upload baru)
@@ -439,6 +511,12 @@ class ContentController extends Controller
         else if ($table == 'employees') {
             return redirect()->route('employee_management.index')->with('success', 'Data has been updated successfully.');
         }
+
+        LogHelper::add(
+            "Update $table",
+            "Melakukan update $table melalui Query Builder",
+            );
+
         return redirect("/dashboard/$table")->with('success', 'Data has been updated successfully.');
     }
 
@@ -448,19 +526,22 @@ class ContentController extends Controller
 
         // Pastikan segment kedua (nama tabel) ada
         if (!$table) {
-            return response()->json(['error' => 'No table specified.'], 400);
+            // return response()->json(['error' => 'No table specified.'], 400);
+            return abort(403, 'Bad Request');
         }
 
         // Cek apakah tabel ada
         if (!Schema::hasTable($table)) {
-            return response()->json([
-                'error' => "Table '$table' not found."
-            ], 404);
+            // return response()->json([
+            //     'error' => "Table '$table' not found."
+            // ], 404);
+            return abort(404, "Table $table not found");
         }
 
         // Pastikan ID ada
         if (!$id) {
-            return response()->json(['error' => 'No record ID provided.'], 400);
+            // return response()->json(['error' => 'No record ID provided.'], 400);
+            return abort(403, 'No record ID provided.');
         }
 
         // Tentukan model berdasarkan nama tabel
@@ -478,6 +559,12 @@ class ContentController extends Controller
             if ($request->expectsJson()) {
                 return response()->json(['success' => "Record with ID $request->segment(3) deleted successfully."]);
             }
+
+            LogHelper::add(
+                "Delete $table",
+                "Melakukan Delete $table melalui ORM",
+                new $modelClass
+                );
 
             return redirect("/dashboard/$table")->with('success', 'Data has been deleted successfully.');
         }
@@ -500,6 +587,11 @@ class ContentController extends Controller
         if ($table == 'wla_tasks' || $table == 'wla_task_templates') {
             return redirect()->back()->with('success', 'Data has been deleted successfully.');
         }
+
+        LogHelper::add(
+            "Delete $table",
+            "Melakukan Delete $table melalui Query Builder",
+            );
 
         return redirect("/dashboard/$table")->with('success', 'Data has been deleted successfully.');
     }

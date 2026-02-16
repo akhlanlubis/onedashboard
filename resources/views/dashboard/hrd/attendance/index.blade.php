@@ -4,95 +4,290 @@
 
 @section('title-sub', 'Penilaian Karyawan')
 @section('pagetitle', 'Penilaian Karyawan')
+@section('css')
+<style>
+    .modern-card-tabs {
+        display: flex;
+        gap: 18px;
+    }
+
+    .modern-card-tabs .nav-link {
+        border: 2px solid #dee2e6;
+        border-radius: 16px;
+        background: #ffffff;
+        padding: 18px 25px;
+        text-align: center;
+        color: #495057;
+        font-weight: 500;
+        min-width: 190px;
+        transition: all 0.3s ease;
+    }
+
+    .modern-card-tabs .nav-link i {
+        display: block;
+        font-size: 24px;
+        margin-bottom: 8px;
+        color: #6c757d;
+        transition: 0.3s;
+    }
+
+    .modern-card-tabs .nav-link:hover {
+        border-color: #0d6efd;
+        color: #0d6efd;
+        transform: translateY(-3px);
+    }
+
+    .modern-card-tabs .nav-link:hover i {
+        color: #0d6efd;
+    }
+
+    .modern-card-tabs .nav-link.active {
+        background: linear-gradient(135deg, #5695f5, #237afd);
+        border: none;
+        color: #fff;
+        box-shadow: 0 10px 25px rgba(13, 110, 253, 0.35);
+    }
+
+    .modern-card-tabs .nav-link.active i {
+        color: #fff;
+        transform: scale(1.1);
+    }
+</style>
+@endsection
 @section('content')
 
-    <div id="layout-wrapper">
+    <ul class="nav modern-card-tabs mb-4" id="pills-tab" role="tablist">
+        <li class="nav-item">
+            <button class="nav-link active" data-bs-toggle="pill" data-bs-target="#pills-home" type="button">
+                <i class="bi bi-clipboard-data"></i>
+                Daftar Penilaian Karyawan
+            </button>
+        </li>
+        <li class="nav-item">
+            <button class="nav-link" data-bs-toggle="pill" data-bs-target="#pills-profile" type="button">
+                <i class="bi bi-person-check"></i>
+                Daftar Penilai 1
+            </button>
+        </li>
+        <li class="nav-item">
+            <button class="nav-link" data-bs-toggle="pill" data-bs-target="#pills-contact" type="button">
+                <i class="bi bi-person-check"></i>
+                Daftar Penilai 3
+            </button>
+        </li>
+    </ul>
 
-        <div class="row">
-            <div class="col-12 col-xl-12">
-                <div class="card card-h-100">
-                    <div class="card-header">
-                        <div class="row">
-                            <div class="col-6">
-                                <h5 class="card-title mb-0 mt-3"> Daftar Penilaian Karyawan PT. Farika Riau Perkasa </h5>
-                            </div>
-
-                            <div class="col-6">
+    <div class="tab-content" id="pills-tabContent">
+        <div class="tab-pane fade show active" id="pills-home" role="tabpanel" aria-labelledby="pills-home-tab" tabindex="0">
+            <div id="layout-wrapper">
+                <div class="row">
+                    <div class="col-12 col-xl-12">
+                        <div class="card card-h-100">
+                            <div class="card-header">
                                 <div class="row">
-                                    <div class="col-7">
-                                        <form method="GET" class="row g-2 mb-3 float-end">
-                                            <div class="col-auto">
-                                                <input type="date" name="start_date" class="form-control"
-                                                    value="{{ request('start_date') }}">
-                                            </div>
-                                            <div class="col-auto">
-                                                <input type="date" name="end_date" class="form-control"
-                                                    value="{{ request('end_date') }}">
-                                            </div>
-                                            <div class="col-auto">
-                                                <button class="btn btn-primary">Filter P2</button>
-                                            </div>
-                                        </form>
+                                    <div class="col-6">
+                                        <h5 class="card-title mb-0 mt-3"> Daftar Penilaian Karyawan PT. Farika Riau Perkasa
+                                        </h5>
                                     </div>
-                                    <div class="col-5">
-                                        <div class="float-end">
-                                            {{-- <button type="button" class="btn btn-primary" data-bs-toggle="modal"
-                                                data-bs-target="#tambahPenilaianModal">
-                                                Tambah Indicator Penilaian
-                                            </button> --}}
-
-                                            <a href="{{ route('performance_management.indicators') }}"
-                                                class="btn btn-primary">Tambah Indicator Penilaian</a></a>
+                                    <div class="col-6">
+                                        <div class="row">
+                                            <div class="col-7">
+                                                <form method="GET" class="row g-2 mb-3 float-end">
+                                                    <div class="col-auto">
+                                                        <input type="date" name="start_date" class="form-control"
+                                                            value="{{ request('start_date') }}">
+                                                    </div>
+                                                    <div class="col-auto">
+                                                        <input type="date" name="end_date" class="form-control"
+                                                            value="{{ request('end_date') }}">
+                                                    </div>
+                                                    <div class="col-auto">
+                                                        <button class="btn btn-primary">Filter P2</button>
+                                                    </div>
+                                                </form>
+                                            </div>
+                                            <div class="col-5">
+                                                <div class="float-end">
+                                                    {{-- <button type="button" class="btn btn-primary" data-bs-toggle="modal"
+                                                            data-bs-target="#tambahPenilaianModal">
+                                                            Tambah Indicator Penilaian
+                                                    </button> --}}
+                                                    <a href="{{ route('performance_management.indicators') }}"
+                                                        class="btn btn-primary">Tambah Indicator Penilaian</a></a>
+                                                </div>
+                                            </div>
                                         </div>
                                     </div>
                                 </div>
-
+                            </div>
+                            <div class="card-body">
+                                <div class="table-responsive" data-simplebar>
+                                    <table id="buttons-datatables"
+                                        class="table table-nowrap table-striped table-bordered w-100">
+                                        <thead>
+                                            <tr>
+                                                <th>#</th>
+                                                <th>NIK</th>
+                                                <th>Nama</th>
+                                                <th>Jabatan</th>
+                                                <th>Lokasi</th>
+                                                <th>Penilai 1</th>
+                                                <th>Penilai 2</th>
+                                                <th>Penilai 3</th>
+                                                <th>Absensi</th>
+                                                <th>Action</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            @forelse ($performance_indicators as $performance_indicator)
+                                                <tr>
+                                                    <td>{{ $loop->iteration }}</td>
+                                                    <td>{{ $performance_indicator['NIK'] }}</td>
+                                                    <td>{{ $performance_indicator['NAMA'] }}</td>
+                                                    <td>{{ $performance_indicator['JABATAN'] }}</td>
+                                                    <td>{{ $performance_indicator['LOKASI'] }}</td>
+                                                    <td>{{ round($performance_indicator['P1'], 2) }}</td>
+                                                    <td>{{ round($performance_indicator['P2'], 2) }}</td>
+                                                    <td>{{ round($performance_indicator['P3'], 2) }}</td>
+                                                    <td>{{ round($performance_indicator['ABSENSI'], 2) }}</td>
+                                                    <td>
+                                                        <a href="/dashboard/performance/detail/{{ $loop->index }}">
+                                                            <span
+                                                                class="badge border border-success text-success">Detail</span>
+                                                        </a>
+                                                    </td>
+                                                </tr>
+                                            @empty
+                                                <tr>
+                                                    <td colspan="12" class="text-center">Tidak ada data.</td>
+                                                </tr>
+                                            @endforelse
+                                        </tbody>
+                                    </table>
+                                </div>
                             </div>
                         </div>
                     </div>
-                    <div class="card-body">
-
-                        <div class="table-responsive" data-simplebar>
-                            <table id="buttons-datatables" class="table table-nowrap table-striped table-bordered w-100">
-                                <thead>
-                                    <tr>
-                                        <th>#</th>
-                                        <th>NIK</th>
-                                        <th>Nama</th>
-                                        <th>Jabatan</th>
-                                        <th>Lokasi</th>
-                                        <th>Penilai 1</th>
-                                        <th>Penilai 2</th>
-                                        <th>Penilai 3</th>
-                                        <th>Absensi</th>
-                                        <th>Action</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    @forelse ($performance_indicators as $performance_indicator)
-                                        <tr>
-                                            <td>{{ $loop->iteration }}</td>
-                                            <td>{{ $performance_indicator['NIK'] }}</td>
-                                            <td>{{ $performance_indicator['NAMA'] }}</td>
-                                            <td>{{ $performance_indicator['JABATAN'] }}</td>
-                                            <td>{{ $performance_indicator['LOKASI'] }}</td>
-                                            <td>{{ round($performance_indicator['P1'], 2) }}</td>
-                                            <td>{{ round($performance_indicator['P2'], 2) }}</td>
-                                            <td>{{ round($performance_indicator['P3'], 2) }}</td>
-                                            <td>{{ round($performance_indicator['ABSENSI'], 2) }}</td>
-                                            <td>
-                                                <a href="/dashboard/performance/detail/{{ $loop->index }}">
-                                                    <span class="badge border border-success text-success">Detail</span>
-                                                </a>
-                                            </td>
-                                        </tr>
-                                    @empty
-                                        <tr>
-                                            <td colspan="12" class="text-center">Tidak ada data.</td>
-                                        </tr>
-                                    @endforelse
-                                </tbody>
-                            </table>
+                </div>
+            </div>
+        </div>
+        <div class="tab-pane fade" id="pills-profile" role="tabpanel" aria-labelledby="pills-profile-tab" tabindex="0">
+            <div id="layout-wrapper">
+                <div class="row">
+                    <div class="col-12 col-xl-12">
+                        <div class="card card-h-100">
+                            <div class="card-header">
+                                <div class="row">
+                                    <div class="col-6">
+                                        <h5 class="card-title mb-0 mt-3"> Daftar Penilaian 1
+                                        </h5>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="card-body">
+                                <div class="table-responsive" data-simplebar>
+                                    <table id="table2" class="table table-nowrap table-striped table-bordered w-100">
+                                        <thead>
+                                            <tr>
+                                                <th>#</th>
+                                                <th>NIK</th>
+                                                <th>Nama</th>
+                                                <th>Jabatan</th>
+                                                <th>Lokasi</th>
+                                                <th>Jumlah</th>
+                                                <th>Sudah di nilai</th>
+                                                <th>Aksi</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            @forelse ($penilai_1 as $p1)
+                                                <tr>
+                                                    <td>{{ $loop->iteration }}</td>
+                                                    <td>{{ $p1['NIK'] }}</td>
+                                                    <td>{{ $p1['NAMA'] }}</td>
+                                                    <td>{{ $p1['JABATAN'] }}</td>
+                                                    <td>{{ $p1['LOKASI'] }}</td>
+                                                    <td>{{ $p1['total_dinilai'] }}</td>
+                                                    <td>{{ $p1['sudah_dinilai'] }}</td>
+                                                    <td>
+                                                        <a href="javascript:void(0)"
+                                                            onclick="showDetailP1('{{ $p1['NIK'] }}')">
+                                                            <span class="badge border border-success text-success">
+                                                                Detail
+                                                            </span>
+                                                        </a>
+                                                    </td>
+                                                </tr>
+                                            @empty
+                                                <tr>
+                                                    <td colspan="12" class="text-center">Tidak ada data.</td>
+                                                </tr>
+                                            @endforelse
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="tab-pane fade" id="pills-contact" role="tabpanel" aria-labelledby="pills-contact-tab" tabindex="0">
+            <div id="layout-wrapper">
+                <div class="row">
+                    <div class="col-12 col-xl-12">
+                        <div class="card card-h-100">
+                            <div class="card-header">
+                                <div class="row">
+                                    <div class="col-6">
+                                        <h5 class="card-title mb-0 mt-3"> Daftar Penilaian 3
+                                        </h5>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="card-body">
+                                <div class="table-responsive" data-simplebar>
+                                    <table id="table3" class="table table-nowrap table-striped table-bordered w-100">
+                                        <thead>
+                                            <tr>
+                                                <th>#</th>
+                                                <th>NIK</th>
+                                                <th>Nama</th>
+                                                <th>Jabatan</th>
+                                                <th>Lokasi</th>
+                                                <th>Jumlah</th>
+                                                <th>Sudah di nilai</th>
+                                                <th>Aksi</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            @forelse ($penilai_3 as $p3)
+                                                <tr>
+                                                    <td>{{ $loop->iteration }}</td>
+                                                    <td>{{ $p3['NIK'] }}</td>
+                                                    <td>{{ $p3['NAMA'] }}</td>
+                                                    <td>{{ $p3['JABATAN'] }}</td>
+                                                    <td>{{ $p3['LOKASI'] }}</td>
+                                                    <td>{{ $p3['total_dinilai_p3'] }}</td>
+                                                    <td>{{ $p3['sudah_dinilai_p3'] }}</td>
+                                                    <td>
+                                                        <a href="javascript:void(0)"
+                                                            onclick="showDetailP3('{{ $p3['NIK'] }}')">
+                                                            <span class="badge border border-success text-success">
+                                                                Detail
+                                                            </span>
+                                                        </a>
+                                                    </td>
+                                                </tr>
+                                            @empty
+                                                <tr>
+                                                    <td colspan="12" class="text-center">Tidak ada data.</td>
+                                                </tr>
+                                            @endforelse
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -370,6 +565,54 @@
         </div>
     </div>
 
+    {{-- Modal Detail P1 --}}
+    <div class="modal fade" id="modalDetailP1" tabindex="-1">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">Detail Penilaian P1</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <table class="table table-bordered">
+                        <thead>
+                            <tr>
+                                <th>NIK</th>
+                                <th>Nama</th>
+                                <th>Status</th>
+                            </tr>
+                        </thead>
+                        <tbody id="detailBodyP1">
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    {{-- Modal Detail P3 --}}
+    <div class="modal fade" id="modalDetailP3" tabindex="-1">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">Detail Penilaian P3</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <table class="table table-bordered">
+                        <thead>
+                            <tr>
+                                <th>NIK</th>
+                                <th>Nama</th>
+                                <th>Status</th>
+                            </tr>
+                        </thead>
+                        <tbody id="detailBodyP3">
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
     </main>
 @endsection
 
@@ -392,6 +635,66 @@
     <script type="module" src="{{ asset('assets/js/app.js') }}"></script>
 
     <script>
+        // Show Modal Detail P1
+        function showDetailP1(nik) {
+            let url = "{{ route('hrd.performance.detail.p1', ':nik') }}";
+            url = url.replace(':nik', encodeURIComponent(nik));
+            let month = $('#filter_month').val();
+            let year = $('#filter_year').val();
+            fetch(`/dashboard/performance/detail-p1/${nik}?month=${month}&year=${year}`)
+                .then(response => response.json())
+                .then(data => {
+                    console.log(data);
+                    let html = '';
+                    data.forEach(item => {
+                        let badge = item.status === 'Sudah Dinilai' ?
+                            '<span class="badge bg-success">Sudah</span>' :
+                            '<span class="badge bg-danger">Belum</span>';
+                        html += `
+                    <tr>
+                        <td>${item.nik}</td>
+                        <td>${item.name}</td>
+                        <td>${badge}</td>
+                    </tr>
+                `;
+                    });
+                    document.getElementById('detailBodyP1').innerHTML = html;
+                    new bootstrap.Modal(
+                        document.getElementById('modalDetailP1')
+                    ).show();
+                });
+        }
+
+        // Show Modal Detail P3
+        function showDetailP3(nik) {
+            let url = "{{ route('hrd.performance.detail.p3', ':nik') }}";
+            url = url.replace(':nik', encodeURIComponent(nik));
+            let month = $('#filter_month').val();
+            let year = $('#filter_year').val();
+            fetch(`/dashboard/performance/detail-p3/${nik}?month=${month}&year=${year}`)
+                .then(response => response.json())
+                .then(data => {
+                    console.log(data);
+                    let html = '';
+                    data.forEach(item => {
+                        let badge = item.status === 'Sudah Dinilai' ?
+                            '<span class="badge bg-success">Sudah</span>' :
+                            '<span class="badge bg-danger">Belum</span>';
+                        html += `
+                    <tr>
+                        <td>${item.nik}</td>
+                        <td>${item.name}</td>
+                        <td>${badge}</td>
+                    </tr>
+                `;
+                    });
+                    document.getElementById('detailBodyP3').innerHTML = html;
+                    new bootstrap.Modal(
+                        document.getElementById('modalDetailP3')
+                    ).show();
+                });
+        }
+
         document.addEventListener('click', function(e) {
             // if (!e.target.classList.contains('toggle-status-btn')) return;
 

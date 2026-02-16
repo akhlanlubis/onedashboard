@@ -20,6 +20,23 @@ class AuthenticatedSessionController extends Controller
         return view('dashboard.auth-signin');
     }
 
+
+// public function create()
+// {
+//     if (Auth::check()) {
+//         $user = Auth::user();
+
+//         if ($user->role_id != 1 && $user->status == true) {
+//             return redirect()->route('dashboard.admin');
+//         }
+
+//         return redirect()->route('dashboard.admin');
+//     }
+
+//     return view('dashboard.auth-signin');
+// }
+
+
     /**
      * Handle an incoming authentication request.
      */

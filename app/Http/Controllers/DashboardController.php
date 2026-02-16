@@ -47,6 +47,7 @@ class DashboardController extends Controller
 {
     public function index(Request $request)
     {
+
         $menus = Menu::with('subMenus')->orderBy('order')->get();
         // $wla_tasks = WlaTask::where('pic_user_id', Auth::id())->where('status', '!=', 'done')->get();
         // $wla_tasks = WlaTask::where('position_id', Auth::user()->employee->position->id)->where('status', '!=', 'done')->whereDate('created_at', Carbon::today())->get();
@@ -221,7 +222,6 @@ class DashboardController extends Controller
         $chartValues[10] = 10;
         $chartValues[11] = 10;
 
-
         // spk
         $userId = Auth::id();
 
@@ -239,16 +239,18 @@ class DashboardController extends Controller
             ->latest()
             ->get();
 
+        LogHelper::add(
+            'Mengakses Dashboard',
+            'Mengakses Dashboard atau Masuk Website setelah melakukan login',
+            new WlaTask()
+        );
 
         // Kirim ke view dashboard
         return view('dashboard.index', [
 
-
             'spks' => $spks,
             'divisions' => Division::all(),
             'users' => User::all(),
-
-
 
             // 'menus' => \App\Models\SubMenu::all(),
             'companies' => Company::latest()->get(),
@@ -276,6 +278,12 @@ class DashboardController extends Controller
             ]);
         }
 
+        LogHelper::add(
+            'Mengakses Halaman Companies',
+            'Menampilkan Halaman Companies',
+            new Company()
+        );
+
         return view('dashboard.company.index', [
             'companies' => $companies,
         ]);
@@ -283,6 +291,12 @@ class DashboardController extends Controller
 
     public function create()
     {
+
+        LogHelper::add(
+            'Button Tambah Data',
+            'Menampilkan Halaman Create Company'
+        );
+
         return view('dashboard.company.create');
     }
 
@@ -302,13 +316,23 @@ class DashboardController extends Controller
 
         $company = Company::create($validatedData);
 
-        LogHelper::add('Create Company', 'Buat data perusahaan', $company);
+        LogHelper::add(
+            'Create Company',
+            'Buat data perusahaan',
+            new Company()
+        );
 
         return redirect()->route('index.company')->with('success', 'Data has been added!');
     }
 
     public function detailCompanies(Company $company)
     {
+
+        LogHelper::add(
+            'Detail Company',
+            'Menampilkan Halaman Detail Company'
+        );
+
         return view('dashboard.company.detail', [
             'company' => $company,
         ]);
@@ -316,6 +340,12 @@ class DashboardController extends Controller
 
     public function edit(Company $company)
     {
+
+        LogHelper::add(
+            'Edit Company',
+            'Menampilkan Halaman Edit Company'
+        );
+
         return view('dashboard.company.update', [
             'company' => $company,
         ]);
@@ -344,6 +374,12 @@ class DashboardController extends Controller
 
         $company->update($validatedData);
 
+        LogHelper::add(
+            'Update Company',
+            'Melakukan Update Company',
+            new Company
+        );
+
         return redirect()->route('companies.detail', $company->id)->with('success', 'Data berhasil di ubah');
     }
 
@@ -354,6 +390,12 @@ class DashboardController extends Controller
         }
 
         $company->delete();
+
+        LogHelper::add(
+            'Delete Company',
+            'Melakukan Delete Company',
+            new Company
+        );
 
         return redirect()->route('index.company')->with('success', 'Data has been deleted!');
     }
@@ -402,6 +444,12 @@ class DashboardController extends Controller
     // Job Vacancies
     public function indexJobVacancies()
     {
+
+        LogHelper::add(
+            'Job Applications',
+            'Menampilakn halaman Job Applications'
+        );
+
         $employeeRequests = DB::table('employee_requests')->where('overall_status', 'approved')->get();
 
         return view('dashboard.hrd.job_vacancies.index', [
@@ -411,6 +459,12 @@ class DashboardController extends Controller
 
     public function createJobVacancies(Request $request)
     {
+
+        LogHelper::add(
+            'Create Job Applications',
+            'Menambahkan Job Applications'
+        );
+
         $employee_request_id = decrypt($request->employee_request_id);
 
         return view('dashboard.hrd.job_vacancies.create', [
@@ -799,6 +853,9 @@ class DashboardController extends Controller
     // WLA
     public function indexWLA($nik)
     {
+
+        LogHelper::add('Master WLA', 'Mengakses halaman Master WLA');
+
         $tasks = WlaTaskTemplate::with('file.user.employee.position')->whereHas('file.user.employee.position', function ($query) {
             $query->where('name', 'like', '%HRD%');
         })->get();
@@ -845,6 +902,8 @@ class DashboardController extends Controller
 
     public function saveWLA(Request $request)
     {
+        LogHelper::add('Button Unggah File', 'Mengunggah File WLA di Master WLA');
+
         $request->validate([
             'file' => 'required|mimes:xlsx,csv,xls',
         ]);
@@ -873,6 +932,9 @@ class DashboardController extends Controller
 
     public function submitTask(Request $request, $id)
     {
+        // dd($request->all());
+        LogHelper::add('Button Kumpulkan Tugas', 'Melakukan Submit Tugas pada Halaman Master WLA');
+
         $request->validate([
             // 'files.*' => 'mimes:pdf,doc,docx,xlsx,xls,jpg,jpeg,png|max:8192',
             'files' => 'nullable|array',
@@ -888,7 +950,7 @@ class DashboardController extends Controller
             'task_duration' => 'nullable|integer',
 
             'qty' => 'nullable|integer|min:1',
-            'keterangan' => 'nullable|string|max:255',
+            'keterangan' => 'nullable|string',
             'durasi' => 'nullable|string|max:255',
         ]);
 
@@ -1067,6 +1129,9 @@ class DashboardController extends Controller
 
     public function updateSubmission(Request $request, $submissionId)
     {
+
+        LogHelper::add('Button Kumpulkan Tugas', 'Melakukan Submit Tugas pada Halaman Detail WLA');
+
         $request->validate([
             'file' => 'required|mimes:pdf,doc,docx,xlsx,xls,jpg,jpeg,png|max:8192',
         ]);
@@ -1144,6 +1209,9 @@ class DashboardController extends Controller
 
     public function submitAssessment(Request $request, $id)
     {
+
+        LogHelper::add('Submit Assessment', 'Melakukan Submit Assesment');
+
         $validatedData = $request->validate([
             'wla_task_id' => 'required|numeric',
             'score' => 'required|numeric',
@@ -1158,6 +1226,8 @@ class DashboardController extends Controller
     // Penilaian Staff
     public function indexAssessment($nik)
     {
+        LogHelper::add('Penilaian Staff', 'Menampilkan halaman Penilaian Staff');
+
         $nikDecrypted = decrypt($nik);
 
         $penilai1 = Employee::where('PENILAI_1', $nikDecrypted)->where('AKTIF', 'Y')->where('BKNKARYAWAN', 'N')->get();
@@ -1179,6 +1249,8 @@ class DashboardController extends Controller
 
     public function showAssessment($nik)
     {
+        LogHelper::add('Detail Assessment', 'Menampilkan Modal Detail Assessment');
+
         $nikDecrypted = decrypt($nik);
 
         $employee = Employee::whereHas('user', function ($query) use ($nikDecrypted) {
@@ -1216,6 +1288,8 @@ class DashboardController extends Controller
 
     public function resultAssessment($nik)
     {
+        LogHelper::add('Result Assessment', 'Menampilkan Modal Result Assessment');
+
         $nikDecrypted = decrypt($nik);
 
         // penilaian yg sudah pernah diinput
@@ -1238,6 +1312,8 @@ class DashboardController extends Controller
 
     public function saveAssessment(Request $request)
     {
+        LogHelper::add('Save Assessment', 'Menyimpan Assessment karyawan');
+
         $validatedData = $request->validate([
             'NIK' => 'required|string',
             'NIKPENILAI' => 'required|string',
@@ -1270,6 +1346,8 @@ class DashboardController extends Controller
     // Penilaian Tugas
     public function indexTaskAssessment($nik)
     {
+        LogHelper::add('Penilaian Tugas', 'Menampilkan halaman penilaian Tugas');
+
         // $tasks = WlaTask::where('penilai_1', decrypt($nik))->orWhere('penilai_2', decrypt($nik))->orWhere('penilai_3', decrypt($nik))->get();
         $positionId = Auth::user()->employee->position->id;
         $nikLogin = Auth::user()->nik;
@@ -1310,6 +1388,8 @@ class DashboardController extends Controller
 
     public function showTaskAssessment(WlaTask $wlaTask)
     {
+        LogHelper::add('Detail Penilaian Tugas', 'Menampilkan halaman detail penilaian Tugas');
+
         return view('dashboard.hrd.performance_management.assessment.show', [
             'wla_task' => $wlaTask,
         ]);
@@ -1318,6 +1398,8 @@ class DashboardController extends Controller
     // All Task
     public function indexTask($id)
     {
+        LogHelper::add('Halaman WLA', 'Menampilkan halaman WLA atau Tugas Harian');
+
         // $tasks = WlaTask::where('position_id', Auth::user()->employee->position->id)->where('pic_user_id', Auth::id())->whereDate('created_at', Carbon::now())->get();
         $tasks = WlaTask::where('pic_user_id', Auth::id())->whereDate('created_at', Carbon::now())->get();
 
@@ -1327,10 +1409,308 @@ class DashboardController extends Controller
     }
     // End Assessment Module
 
+    // Start Lokasi Absensi Android
+    public function indexabsensi()
+    {
+        $lokasiabsensi = DB::connection('firebird')
+            ->table('MASTERLOKASIABSENANDROID')
+            ->select('KODELOKASI', 'NAMALOKASI', 'LATLANG', 'STATUS', 'STATUSDINASLUAR', 'AKTIFDINASLUAR', 'AKUNLKPM')
+            ->orderBy('NAMALOKASI', 'asc')
+            ->get();
+
+        return view('dashboard.absensi.index', [
+            'lokasiabsensi' => $lokasiabsensi
+        ]);
+    }
+
+    public function storeabsensi(Request $request)
+    {
+        $request->validate([
+            'NAMALOKASI' => 'required|string',
+            'KODELOKASI' => 'required|string',
+            'LATLANG' => 'required|string',
+            'STATUS' => 'required|in:Y,N',
+            'STATUSDINASLUAR' => 'required|in:Y,N',
+            'AKTIFDINASLUAR' => 'required|in:0,1',
+            'AKUNLKPM' => 'nullable|string',
+        ]);
+
+        DB::connection('firebird')->table('MASTERLOKASIABSENANDROID')->insert([
+            'NAMALOKASI' => $request->NAMALOKASI,
+            'KODELOKASI' => $request->KODELOKASI,
+            'LATLANG' => $request->LATLANG,
+            'STATUS' => $request->STATUS,
+            'STATUSDINASLUAR' => $request->STATUSDINASLUAR,
+            'AKTIFDINASLUAR' => $request->AKTIFDINASLUAR,
+            'AKUNLKPM' => $request->AKUNLKPM,
+        ]);
+
+        return redirect()->back()->with('success', 'Data berhasil disimpan');
+    }
+
+    public function updateabsensi(Request $request, $kode)
+    {
+        $request->validate([
+            'NAMALOKASI' => 'required|string',
+            'KODELOKASI' => 'required|string',
+            'LATLANG' => 'required|string',
+            'STATUS' => 'required|in:Y,N',
+            'STATUSDINASLUAR' => 'required|in:Y,N',
+            'AKTIFDINASLUAR' => 'required|in:0,1',
+            'AKUNLKPM' => 'nullable|string',
+        ]);
+
+        DB::connection('firebird')
+            ->table('MASTERLOKASIABSENANDROID')
+            ->where('KODELOKASI', $request->OLD_KODELOKASI)
+            ->update([
+                'KODELOKASI' => $request->KODELOKASI,
+                'NAMALOKASI' => $request->NAMALOKASI,
+                'LATLANG' => $request->LATLANG,
+                'STATUS' => $request->STATUS,
+                'STATUSDINASLUAR' => $request->STATUSDINASLUAR,
+                'AKTIFDINASLUAR' => $request->AKTIFDINASLUAR,
+                'AKUNLKPM' => $request->AKUNLKPM,
+            ]);
+
+        return redirect()->route('absensi.index')->with('success', 'Data berhasil diupdate');
+    }
+    // End Lokasi Absensi Android
+
+    // Start Tes Beton
+    public function indextesbeton(Request $request)
+    {
+        $tesbeton = DB::connection('firebird')
+            ->table('TIKET as TK')
+            ->join('JADWAL as JD', 'JD.KODEJADWAL', '=', 'TK.KODEJADWAL')
+            ->select(
+                'TK.KODEJADWAL',
+                'TK.PELANGGAN',
+                'TK.CABANG',
+                'TK.KELAS',
+                'TK.MUTUBETON1',
+                'TK.MUTUBETON2',
+                'TK.SLUMP',
+                'JD.TANGGAL as TANGGALJADWAL',
+                'TK.TANGGAL as TANGGALTIKET'
+            )
+            ->where(function ($query) {
+                $query->whereNotNull('JD.CHECKEDBY')
+                    ->orWhereNotNull('JD.PREPAREDBY');
+            })
+            // FILTER TANGGAL
+            ->when($request->startDate, function ($query) use ($request) {
+                $query->where('TK.TANGGAL', $request->startDate);
+            })
+            // FILTER CABANG
+            ->when(
+                $request->listCabang && $request->listCabang != 'SEMUA CABANG',
+                function ($query) use ($request) {
+                    $query->where('TK.CABANG', $request->listCabang);
+                }
+            )
+            ->distinct()
+            ->get();
+
+        $cabang = DB::connection('firebird')
+            ->table('TIKET')
+            ->select('CABANG')
+            ->distinct()
+            ->orderBy('CABANG')
+            ->get();
+
+        return view('dashboard.tesbeton.index', compact('tesbeton', 'cabang'));
+    }
+
+    public function detailtesbeton($KODEJADWAL)
+    {
+        $KODEJADWAL = decrypt($KODEJADWAL);
+
+        $masterTes = DB::connection('firebird')
+            ->table('TESTBETON as TB')
+            ->join('JADWAL as JD', 'TB.KODEJADWAL', '=', 'JD.KODEJADWAL')
+            ->join('MASTERPROYEK as MP', 'JD.KODEPROYEK', '=', 'MP.KODE')
+            ->where('JD.KODEJADWAL', $KODEJADWAL)
+            ->select(
+                'JD.NAMAPELANGGAN',
+                'MP.NAMAPROYEK',
+                'JD.LOKASI as LOKASIPROYEK',
+                'TB.BATCH',
+                'JD.TANGGAL',
+                'TB.TANGGALTEST',
+                'TB.UMUR',
+                'JD.MUTUBETON',
+                'JD.MUTUBETON1',
+                'JD.MUTUBETON2',
+                'TB.SLUMP',
+                'TB.KN',
+                'TB.KG',
+                'TB.PREDIKSI',
+                'TB.KET',
+                'TB.BERAT',
+                'TB.NAMA',
+                'TB.LEBIHKURANG',
+                'JD.CHECKEDBY',
+                'JD.PREPAREDBY'
+            )
+            ->orderBy('TB.UMUR')
+            ->orderBy('TB.BATCH')
+            ->orderBy('JD.MUTUBETON')
+            ->orderBy('JD.TANGGAL')
+            ->get();
+
+        $jenis = DB::connection('firebird')
+            ->table('TESTBETON as TB')
+            ->where('TB.KODEJADWAL', $KODEJADWAL)
+            ->select(
+                'TB.JENISTEST',
+            )
+            ->get()
+            ->first();
+
+        $beton = $masterTes->first();
+
+// return $beton->CHECKEDBY;
+
+        $namaCheckedBy = User::where('nik', $beton->CHECKEDBY)->first();
+        $namaPreparedBy = User::where('nik', $beton->PREPAREDBY)->first();
+
+
+        // return $namaPreparedBy->name;
+
+        $detailTes7 = DB::connection('firebird')
+            ->table('TESTBETON as TB')
+            ->join('JADWAL as JD', 'TB.KODEJADWAL', '=', 'JD.KODEJADWAL')
+            ->join('MASTERPROYEK as MP', 'JD.KODEPROYEK', '=', 'MP.KODE')
+            ->where('JD.KODEJADWAL', $KODEJADWAL)
+            ->where('TB.UMUR', '7.00')
+
+            ->select(
+                'JD.NAMAPELANGGAN',
+                'MP.NAMAPROYEK',
+                'JD.LOKASI as LOKASIPROYEK',
+                'TB.BATCH',
+                'JD.TANGGAL',
+                'TB.TANGGALTEST',
+                'TB.UMUR',
+                'JD.MUTUBETON',
+                'JD.MUTUBETON2',
+                'TB.SLUMP',
+                'TB.KN',
+                'TB.KG',
+                'TB.PREDIKSI',
+                'TB.KET',
+                'TB.BERAT',
+                'TB.NAMA',
+                'TB.LEBIHKURANG'
+            )
+            ->orderBy('TB.UMUR')
+            ->orderBy('TB.BATCH')
+            ->orderBy('JD.MUTUBETON')
+            ->orderBy('JD.TANGGAL')
+            ->get();
+
+        $detailTes14 = DB::connection('firebird')
+            ->table('TESTBETON as TB')
+            ->join('JADWAL as JD', 'TB.KODEJADWAL', '=', 'JD.KODEJADWAL')
+            ->join('MASTERPROYEK as MP', 'JD.KODEPROYEK', '=', 'MP.KODE')
+            ->where('JD.KODEJADWAL', $KODEJADWAL)
+            ->where('TB.UMUR', '14.00')
+
+            ->select(
+                'JD.NAMAPELANGGAN',
+                'MP.NAMAPROYEK',
+                'JD.LOKASI as LOKASIPROYEK',
+                'TB.BATCH',
+                'JD.TANGGAL',
+                'TB.TANGGALTEST',
+                'TB.UMUR',
+                'JD.MUTUBETON',
+                'JD.MUTUBETON2',
+                'TB.SLUMP',
+                'TB.KN',
+                'TB.KG',
+                'TB.PREDIKSI',
+                'TB.KET',
+                'TB.BERAT',
+                'TB.NAMA',
+                'TB.LEBIHKURANG'
+            )
+            ->orderBy('TB.UMUR')
+            ->orderBy('TB.BATCH')
+            ->orderBy('JD.MUTUBETON')
+            ->orderBy('JD.TANGGAL')
+            ->get();
+
+        $detailTes28 = DB::connection('firebird')
+            ->table('TESTBETON as TB')
+            ->join('JADWAL as JD', 'TB.KODEJADWAL', '=', 'JD.KODEJADWAL')
+            ->join('MASTERPROYEK as MP', 'JD.KODEPROYEK', '=', 'MP.KODE')
+            ->where('JD.KODEJADWAL', $KODEJADWAL)
+            ->where('TB.UMUR', '28.00')
+
+            ->select(
+                'JD.NAMAPELANGGAN',
+                'MP.NAMAPROYEK',
+                'JD.LOKASI as LOKASIPROYEK',
+                'TB.BATCH',
+                'JD.TANGGAL',
+                'TB.TANGGALTEST',
+                'TB.UMUR',
+                'JD.MUTUBETON',
+                'JD.MUTUBETON2',
+                'TB.SLUMP',
+                'TB.KN',
+                'TB.KG',
+                'TB.PREDIKSI',
+                'TB.KET',
+                'TB.BERAT',
+                'TB.NAMA',
+                'TB.LEBIHKURANG'
+            )
+            ->orderBy('TB.UMUR')
+            ->orderBy('TB.BATCH')
+            ->orderBy('JD.MUTUBETON')
+            ->orderBy('JD.TANGGAL')
+            ->get();
+
+// return $detailTes7;
+
+
+        return view('dashboard.tesbeton.detail', [
+            'beton' => $beton,
+            'jenis' => $jenis,
+            'detailTes7' => $detailTes7,
+            'detailTes14' => $detailTes14,
+            'detailTes28' => $detailTes28,
+            'namaCheckedBy' => $namaCheckedBy,
+            'namaPreparedBy' => $namaPreparedBy,
+        ]);
+    }
+
+
+
+
+    // End Tes Beton    
+
+
+
+
+
+
+
+
+
+
+
+
+
 
     // Ticketing
     public function indexticketing()
     {
+        LogHelper::add('Halaman Ticketing', 'Menampilkan halaman Ticketing');
+
         $userId = Auth::id();
         return view('dashboard.ticketing.index', [
             "ticketings" => Ticketing::with('division')
@@ -1342,6 +1722,8 @@ class DashboardController extends Controller
 
     public function storeticketing(Request $request)
     {
+        LogHelper::add('Create Ticketing', 'Melakukan Create Ticketing');
+
         $request->validate([
             'division_id' => 'required|exists:divisions,id',
             'name' => 'required|string|max:255',
@@ -1380,6 +1762,8 @@ class DashboardController extends Controller
 
     public function showticketing($id)
     {
+        LogHelper::add('Detail Ticketing', 'Menampilkan Detail Ticketing');
+
         $ticket = Ticketing::with('division')->findOrFail($id);
         $documents = json_decode($ticket->document, true) ?: [];
         return response()->json([
@@ -1395,6 +1779,8 @@ class DashboardController extends Controller
 
     public function destroyticketing(Ticketing $ticketing)
     {
+        LogHelper::add('Delete Ticketing', 'Melakukan Delete Ticketing');
+
         if ($ticketing->document) {
             $documents = json_decode($ticketing->document, true);
             if (is_array($documents)) {
@@ -1414,6 +1800,8 @@ class DashboardController extends Controller
 
     public function inboxticketing()
     {
+        LogHelper::add('Halaman Inbox Ticketing', 'Menampilkan Halaman Inbox Ticketing');
+
         $divisionId = Auth::user()->employee->division_id;
 
         return view("dashboard.ticketing.inbox", [
@@ -1429,12 +1817,16 @@ class DashboardController extends Controller
 
     public function inboxedit(Ticketing $ticketing)
     {
+        LogHelper::add('Button Edit Ticketing', 'Menampilkan Modal Edit Ticketing');
+
         return view('ticketing.inbox', compact('ticketing'));
     }
 
 
     public function inboxupdate(Request $request, Ticketing $ticketing)
     {
+        LogHelper::add('Update Ticketing', 'Melakukan Update terhadapat Ticketing');
+
         $request->validate([
             'status' => 'required|in:OPEN,IN_PROGRESS,DONE',
             'note' => 'required|string|min:1', //note wajib diisi admin
@@ -1454,6 +1846,8 @@ class DashboardController extends Controller
     // Start Voting
     public function indexvote()
     {
+        LogHelper::add('Halaman Vote', 'Menampilkan Halaman Vote');
+
         $categories = Category::all();
 
         return view('dashboard.vote.index', compact('categories'));
@@ -1462,6 +1856,8 @@ class DashboardController extends Controller
 
     public function showvote(Category $category)
     {
+        LogHelper::add('Klik Card Kategori', 'Menampilkan Semua Nominasi Dari Kategori');
+
         $nikList = $category->nik ?? [];
         $users = User::with('employee')
             ->whereIn('nik', $nikList)
@@ -1490,6 +1886,8 @@ class DashboardController extends Controller
 
     public function storevote(Request $request)
     {
+        LogHelper::add('Klik Vote', 'Menyimpan Hasil Vote');
+
         $request->validate([
             'category_id' => 'required|exists:categories,id',
             'employee_id' => 'required|exists:users,id',
@@ -1525,6 +1923,8 @@ class DashboardController extends Controller
 
     public function reportvote()
     {
+        LogHelper::add('Halaman Report Vote', 'Menampilkan Halaman Report Vote');
+
         $categories = Category::all();
         $totalKategori = $categories->count();
         $report = User::join('employees', 'employees.user_id', '=', 'users.id')
@@ -1554,6 +1954,8 @@ class DashboardController extends Controller
 
     public function reportresult(Category $category)
     {
+        LogHelper::add('Klik Card Kategori Report', 'Menampilkan Semua Hasil Vote Nominasi Dari Kategori');
+
         $nikList = $category->nik ?? [];
         $users = User::with('employee')
             ->whereIn('nik', $nikList)
@@ -1590,6 +1992,8 @@ class DashboardController extends Controller
     // SPK
     public function indexspk()
     {
+        LogHelper::add('Halaman SPK', 'Menampilkan Halaman SPK');
+
         $userId = Auth::id();
         $workorders = WorkOrder::with(['sender.division', 'approver', 'receivers.user'])
             ->where('sender_id', $userId)
@@ -1606,6 +2010,8 @@ class DashboardController extends Controller
 
     public function storespk(Request $request)
     {
+        LogHelper::add('Create SPK', 'Melakukan Create SPK');
+
         $request->validate([
             'start_date' => 'required|date',
             'end_date' => 'required|date|after_or_equal:start_date',
@@ -1647,6 +2053,8 @@ class DashboardController extends Controller
 
     public function showspk($id, Request $request)
     {
+        LogHelper::add('Detail SPK', 'Menampilkan Halaman Detail SPK');
+
         $allReceivers = $request->query('all_receivers');
         $receiverRowId = $request->query('receiver_id'); // receivers.id
 
@@ -1687,6 +2095,8 @@ class DashboardController extends Controller
 
     public function updatespk(Request $request, WorkOrder $workorder)
     {
+        LogHelper::add('Update SPK', 'Melakukan Update SPK');
+
         $request->validate([
             'start_date' => 'required|date',
             'end_date' => 'required|date|after_or_equal:start_date',
@@ -1719,6 +2129,8 @@ class DashboardController extends Controller
 
     public function destroyspk(WorkOrder $workorder)
     {
+        LogHelper::add('Delete SPK', 'Melakukan Delete SPK');
+
         $userId = Auth::id();
         if ($workorder->sender_id !== $userId) {
             abort(403, 'Kamu tidak memiliki akses untuk menghapus SPK ini.');
@@ -1731,6 +2143,8 @@ class DashboardController extends Controller
 
     public function inboxhrd()
     {
+        LogHelper::add('Halaman Inbox Aprover', 'Menampilkan halaman inbox untuk Approver');
+
         $user = Auth::user();
 
         $spks = WorkOrder::with(['sender.division', 'approver', 'receivers.user'])
@@ -1752,6 +2166,8 @@ class DashboardController extends Controller
 
     public function approve($id)
     {
+        LogHelper::add('Button Approve', 'Melakukan Approve terhadap SPK');
+
         $spk = WorkOrder::findOrFail($id);
         $spk->status = 'approved';
         $spk->save();
@@ -1761,6 +2177,8 @@ class DashboardController extends Controller
 
     public function reject($id)
     {
+        LogHelper::add('Button Reject', 'Melakukan Reject terhadap SPK');
+
         $spk = WorkOrder::findOrFail($id);
         $spk->status = 'rejected';
         $spk->save();
@@ -1772,6 +2190,8 @@ class DashboardController extends Controller
     // Start Leave & Permissions
     public function indexLeave()
     {
+        LogHelper::add('Halaman Leave Management', 'Menampilkan Halaman Leave Management');
+
         $startDate = Carbon::now()->subMonth()->startOfDay();
         $endDate = Carbon::now()->endOfDay();
 
@@ -1811,6 +2231,8 @@ class DashboardController extends Controller
 
     public function indexLeaveList()
     {
+        LogHelper::add('Klik Card Daftar Pengajuan Cuti / Card Pengajuan Resign', 'Menampilkan Halaman Daftar Pengajuan Cuti dan Resign');
+
         $startDate = Carbon::now()->subMonth()->startOfDay();
         $endDate = Carbon::now()->endOfDay();
 
@@ -1866,6 +2288,7 @@ class DashboardController extends Controller
 
     public function listLeaveRequests()
     {
+        LogHelper::add('Halaman Daftar Pengajuan Cuti / Card Pengajuan Resign', 'Menampilkan Halaman Daftar Pengajuan Cuti dan Resign');
         $employees = Employee::with('user')
             ->where('PENILAI_1', Auth::user()->nik)
             ->where('AKTIF', 'Y')
@@ -1885,6 +2308,8 @@ class DashboardController extends Controller
 
     public function showLeaveRequest(LeaveRequest $leaveRequest)
     {
+        LogHelper::add('Halaman Detail Pengajuan Cuti / Card Pengajuan Resign', 'Menampilkan Halaman Detail Pengajuan Cuti / Resign', $leaveRequest);
+
         return view('dashboard.hrd.leave_permissions.leave.detail', [
             'leaveRequest' => $leaveRequest->load('delegations'),
         ]);
@@ -1892,6 +2317,8 @@ class DashboardController extends Controller
 
     public function updateLeaveRequestStatus(Request $request, LeaveRequest $leaveRequest)
     {
+        LogHelper::add('Update Status Pengajuan Cuti / Card Pengajuan Resign', 'Melakukan Update Pengajuan Cuti / Resign', $leaveRequest);
+
         $status = $request->status_supervisor == 'rejected' ? 'rejected' : 'pending';
 
         $leaveRequest->update([
@@ -1967,6 +2394,8 @@ class DashboardController extends Controller
 
     public function indexLeaveRequest()
     {
+        LogHelper::add('Halaman Create Pengajuan Cuti/Sakit', 'Menampilkan Halaman Create Pengajuan Sakit/Cuti');
+
         return view('dashboard.hrd.leave_permissions.leave.create', [
             'employees' => Employee::where('AKTIF', 'Y')->where('BKNKARYAWAN', 'N')->get(),
         ]);
@@ -1974,6 +2403,8 @@ class DashboardController extends Controller
 
     public function storeLeaveRequest(Request $request)
     {
+        LogHelper::add('Create Pengajuan Cuti/Sakit', 'Membuat Pengajuan Sakit/Cuti');
+
         $validatedData = $request->validate([
             'user_id' => 'required|string',
             'start_date' => 'required|date',
@@ -2022,6 +2453,8 @@ class DashboardController extends Controller
 
     public function editLeaveRequest(LeaveRequest $leaveRequest)
     {
+        LogHelper::add('Halaman Edit Pengajuan Cuti/Sakit', 'Menampilkam Halaman Edit Pengajuan Sakit/Cuti');
+
         return view('dashboard.hrd.leave_permissions.leave.edit', [
             'leaveRequest' => $leaveRequest,
             'users' => User::all(),
@@ -2030,6 +2463,8 @@ class DashboardController extends Controller
 
     public function updateLeaveRequest(Request $request, LeaveRequest $leaveRequest)
     {
+        LogHelper::add('Update Pengajuan Cuti/Sakit', 'Melakukan Update Pengajuan Sakit/Cuti');
+
         $validatedData = $request->validate([
             'user_id' => 'required|string',
             'start_date' => 'required|date',
@@ -2064,6 +2499,8 @@ class DashboardController extends Controller
 
     public function destroyLeaveRequest(LeaveRequest $leaveRequest)
     {
+        LogHelper::add('Delete Pengajuan Cuti/Sakit', 'Melakukan Delete Pengajuan Sakit/Cuti');
+
         if ($leaveRequest->attachment) {
             Storage::disk('public')->delete($leaveRequest->attachment);
         }
@@ -2189,6 +2626,12 @@ class DashboardController extends Controller
             ->orderBy('tanggal', 'desc')
             ->get();
 
+        LogHelper::add(
+            'Halaman Attendance Management',
+            'Menampilkan Halaman Attendance Management',
+            new DailyAttendance()
+        );
+
         return view('dashboard.employee.attendance.index', [
             'attendances' => $attendances,
             'jumlahHadir' => $jumlahHadir,
@@ -2257,6 +2700,12 @@ class DashboardController extends Controller
 
         $activeTab = $request->get('tab', 'hadir');
 
+        LogHelper::add(
+            'Klik Card Hadir / Tidak Hadir',
+            'Menampilkan Halaman Detail Karyawan Hadir/Tidak Hadir',
+            new DailyAttendance()
+        );
+
         return view('dashboard.employee.attendance.detailattendance', [
             'activeTab' => $activeTab,
             'attendances' => $attendances,
@@ -2272,6 +2721,12 @@ class DashboardController extends Controller
     {
         $attendance = DailyAttendance::findOrFail(decrypt($id));
 
+        LogHelper::add(
+            'Detail Attendance Management',
+            'Menampilkan Halaman Detail Attendance Management',
+            new DailyAttendance()
+        );
+
         return view('dashboard.employee.attendance.detail', [
             'attendance' => $attendance,
         ]);
@@ -2281,6 +2736,12 @@ class DashboardController extends Controller
     // Performance Management
     public function showTask(WlaTask $wlaTask)
     {
+        LogHelper::add(
+            'Klik Detail WLA',
+            'Membuka Halaman Detail WLA',
+            $wlaTask
+        );
+
         return view('dashboard.hrd.performance_management.task.show', [
             'wla_task' => $wlaTask,
         ]);
@@ -2302,6 +2763,13 @@ class DashboardController extends Controller
             'file' => $path,
             'filename' => $request->file('file')->getClientOriginalName(),
         ]);
+
+        LogHelper::add(
+            'Update Submission File',
+            'Melakukan Update Submission File',
+            new WlaTaskSubmission()
+        );
+
         return back()->with('success', 'File berhasil diperbarui');
     }
 
@@ -2313,6 +2781,13 @@ class DashboardController extends Controller
             Storage::disk('public')->delete($submission->file);
         }
         $submission->delete();
+
+        LogHelper::add(
+            'Delete Submission File',
+            'Melakukan Delete Submission File',
+            new WlaTaskSubmission()
+        );
+
         return back()->with('success', 'File berhasil dihapus');
     }
 
@@ -2329,16 +2804,25 @@ class DashboardController extends Controller
             'file' => $path,
             'filename' => $request->file('file')->getClientOriginalName(),
         ]);
+
+        LogHelper::add(
+            'Add Submission File',
+            'Melakukan Add Submission File',
+            new WlaTaskSubmission()
+        );
+
         return back()->with('success', 'File berhasil ditambahkan');
     }
     // End Fitur Edit + Delete +  Tambah File -> ekin
 
-
-
-
-
     public function indexIndicator()
     {
+
+        LogHelper::add(
+            'Halaman Indikator Penilaian',
+            'Menampilkan Halaman Indikator Penilaian',
+        );
+
         return view('dashboard.hrd.performance_management.indicator.index', [
             'indicator_teams' => DivisionIndicator::with('indicator', 'position')->whereHas('indicator')->get(),
             'positions' => Position::all(),
@@ -2351,6 +2835,11 @@ class DashboardController extends Controller
     // Monitoring
     public function indexCctv()
     {
+        LogHelper::add(
+            'Halaman CCTV',
+            'Menampilkan CCTV',
+        );
+
         return view('dashboard.monitoring.index');
     }
     // End Monitoring

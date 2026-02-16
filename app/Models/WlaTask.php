@@ -51,13 +51,21 @@ class WlaTask extends Model
     // ==========================
     // PARSE WLA TIME
     // ==========================
-    protected function parseWlaTime(string $value, ?Carbon $baseTime = null): Carbon
+    // protected function parseWlaTime(string $value, ?Carbon $baseTime = null): Carbon
+    // {
+    //     if (is_null($value) || trim($value) === '') {
+    //         return $baseTime;
+    //     }
+
+    //     $baseTime = $baseTime ?? Carbon::now();
+        protected function parseWlaTime(?string $value, ?Carbon $baseTime = null): Carbon
     {
-        if (is_null($value) || trim($value) === '') {
+        $baseTime = $baseTime ?? Carbon::now();
+
+        if ($value === null || trim($value) === '') {
             return $baseTime;
         }
 
-        $baseTime = $baseTime ?? Carbon::now();
         $value = trim($value);
 
         // ====== FORMAT: "H + 1 jam 13.00" / "H+1 jam 13.00" ======
