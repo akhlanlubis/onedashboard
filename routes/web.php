@@ -224,7 +224,8 @@ Route::middleware('auth')->group(function () {
 
 
         Route::get('/tes_beton', [DashboardController::class, 'indextesbeton'])->name('tesbeton.index');
-        Route::get('/tesbeton/detail/{KODEJADWAL}',[DashboardController::class, 'detailtesbeton'])->name('tesbeton.detail');
+        Route::get('/tesbeton/detail/{KODEJADWAL}', [DashboardController::class, 'detailtesbeton'])->name('tesbeton.detail');
+        Route::post('/concrete-approval/{KODEJADWAL}',[DashboardController::class, 'concrete_approval'])->name('concrete.approval');
 
 
 

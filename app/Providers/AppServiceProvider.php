@@ -26,20 +26,17 @@ class AppServiceProvider extends ServiceProvider
     // {
     //     Schema::defaultStringLength(191);
     // }
-public function boot(): void
-{
-    DB::extend('firebird', function ($config, $name) {
+    public function boot(): void
+    {
+        DB::extend('firebird', function ($config, $name) {
+            $dsn = "firebird:dbname={$config['database']};charset={$config['charset']}";
+            $pdo = new PDO(
+                $dsn,
+                $config['username'],
+                $config['password']
+            );
+            return new Connection($pdo, $config['database'], $config['prefix'] ?? '', $config);
+        });
+    }
 
-        $dsn = "firebird:dbname={$config['database']};charset={$config['charset']}";
-
-        $pdo = new PDO(
-            $dsn,
-            $config['username'],
-            $config['password']
-        );
-
-        return new Connection($pdo, $config['database'], $config['prefix'] ?? '', $config);
-    });
-}
-    
 }

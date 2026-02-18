@@ -245,9 +245,42 @@ class DashboardController extends Controller
             new WlaTask()
         );
 
+        // Card Tes Beton
+        $nikLogin = auth()->user()->nik;
+        $tesbeton = DB::connection('firebird')
+            ->table('TIKET as TK')
+            ->join('JADWAL as JD', 'JD.KODEJADWAL', '=', 'TK.KODEJADWAL')
+            ->select(
+                'TK.KODEJADWAL',
+                'TK.PELANGGAN',
+                'TK.CABANG',
+                'TK.KELAS',
+                'TK.MUTUBETON1',
+                'TK.MUTUBETON2',
+                'TK.SLUMP',
+                'JD.TANGGAL as TANGGALJADWAL',
+                'TK.TANGGAL as TANGGALTIKET',
+                'JD.CHECKEDBY',
+                'JD.PREPAREDBY',
+                'JD.TTD_CHECKEDBY',
+                'JD.TTD_PREPAREDBY'
+            )
+            ->where(function ($query) use ($nikLogin) {
+                $query->where(function ($q) use ($nikLogin) {
+                    $q->where('JD.CHECKEDBY', $nikLogin)
+                        ->whereNull('JD.TTD_CHECKEDBY');
+                })
+                    ->orWhere(function ($q) use ($nikLogin) {
+                        $q->where('JD.PREPAREDBY', $nikLogin)
+                            ->whereNull('JD.TTD_PREPAREDBY');
+                    });
+            })
+            ->distinct()
+            ->get();
+
         // Kirim ke view dashboard
         return view('dashboard.index', [
-
+            'tesbeton' => $tesbeton,
             'spks' => $spks,
             'divisions' => Division::all(),
             'users' => User::all(),
@@ -1480,6 +1513,7 @@ class DashboardController extends Controller
     // Start Tes Beton
     public function indextesbeton(Request $request)
     {
+        // Query Data
         $tesbeton = DB::connection('firebird')
             ->table('TIKET as TK')
             ->join('JADWAL as JD', 'JD.KODEJADWAL', '=', 'TK.KODEJADWAL')
@@ -1498,13 +1532,11 @@ class DashboardController extends Controller
                 $query->whereNotNull('JD.CHECKEDBY')
                     ->orWhereNotNull('JD.PREPAREDBY');
             })
-            // FILTER TANGGAL
             ->when($request->startDate, function ($query) use ($request) {
                 $query->where('TK.TANGGAL', $request->startDate);
             })
-            // FILTER CABANG
             ->when(
-                $request->listCabang && $request->listCabang != 'SEMUA CABANG',
+                $request->listCabang && $request->listCabang !== 'SEMUA CABANG',
                 function ($query) use ($request) {
                     $query->where('TK.CABANG', $request->listCabang);
                 }
@@ -1512,6 +1544,7 @@ class DashboardController extends Controller
             ->distinct()
             ->get();
 
+        // List Cabang
         $cabang = DB::connection('firebird')
             ->table('TIKET')
             ->select('CABANG')
@@ -1519,19 +1552,27 @@ class DashboardController extends Controller
             ->orderBy('CABANG')
             ->get();
 
-        return view('dashboard.tesbeton.index', compact('tesbeton', 'cabang'));
+        return view('dashboard.tesbeton.index', [
+            'tesbeton' => $tesbeton,
+            'cabang' => $cabang,
+        ]);
     }
 
     public function detailtesbeton($KODEJADWAL)
     {
         $KODEJADWAL = decrypt($KODEJADWAL);
 
-        $masterTes = DB::connection('firebird')
+        // Base Query
+        $baseQuery = DB::connection('firebird')
             ->table('TESTBETON as TB')
             ->join('JADWAL as JD', 'TB.KODEJADWAL', '=', 'JD.KODEJADWAL')
             ->join('MASTERPROYEK as MP', 'JD.KODEPROYEK', '=', 'MP.KODE')
-            ->where('JD.KODEJADWAL', $KODEJADWAL)
+            ->where('JD.KODEJADWAL', $KODEJADWAL);
+
+        // Master Data
+        $masterTes = (clone $baseQuery)
             ->select(
+                'JD.KODEJADWAL',
                 'JD.NAMAPELANGGAN',
                 'MP.NAMAPROYEK',
                 'JD.LOKASI as LOKASIPROYEK',
@@ -1551,40 +1592,38 @@ class DashboardController extends Controller
                 'TB.NAMA',
                 'TB.LEBIHKURANG',
                 'JD.CHECKEDBY',
-                'JD.PREPAREDBY'
+                'JD.PREPAREDBY',
+                'JD.TTD_CHECKEDBY',
+                'JD.TTD_PREPAREDBY',
             )
             ->orderBy('TB.UMUR')
             ->orderBy('TB.BATCH')
             ->orderBy('JD.MUTUBETON')
             ->orderBy('JD.TANGGAL')
             ->get();
-
-        $jenis = DB::connection('firebird')
-            ->table('TESTBETON as TB')
-            ->where('TB.KODEJADWAL', $KODEJADWAL)
-            ->select(
-                'TB.JENISTEST',
-            )
-            ->get()
-            ->first();
 
         $beton = $masterTes->first();
 
-// return $beton->CHECKEDBY;
+        if (!$beton) {
+            abort(404);
+        }
 
-        $namaCheckedBy = User::where('nik', $beton->CHECKEDBY)->first();
+        // Jenis Test
+        $jenis = DB::connection('firebird')
+            ->table('TESTBETON')
+            ->where('KODEJADWAL', $KODEJADWAL)
+            ->select('JENISTEST')
+            ->get();
+
+        $jenis = $jenis->first();
+
+        // Nama User
+        $namaCheckedBy  = User::where('nik', $beton->CHECKEDBY)->first();
         $namaPreparedBy = User::where('nik', $beton->PREPAREDBY)->first();
 
-
-        // return $namaPreparedBy->name;
-
-        $detailTes7 = DB::connection('firebird')
-            ->table('TESTBETON as TB')
-            ->join('JADWAL as JD', 'TB.KODEJADWAL', '=', 'JD.KODEJADWAL')
-            ->join('MASTERPROYEK as MP', 'JD.KODEPROYEK', '=', 'MP.KODE')
-            ->where('JD.KODEJADWAL', $KODEJADWAL)
+        // Detail Umur 7 Hari
+        $detailTes7 = (clone $baseQuery)
             ->where('TB.UMUR', '7.00')
-
             ->select(
                 'JD.NAMAPELANGGAN',
                 'MP.NAMAPROYEK',
@@ -1602,7 +1641,7 @@ class DashboardController extends Controller
                 'TB.KET',
                 'TB.BERAT',
                 'TB.NAMA',
-                'TB.LEBIHKURANG'
+                'TB.LEBIHKURANG',
             )
             ->orderBy('TB.UMUR')
             ->orderBy('TB.BATCH')
@@ -1610,13 +1649,9 @@ class DashboardController extends Controller
             ->orderBy('JD.TANGGAL')
             ->get();
 
-        $detailTes14 = DB::connection('firebird')
-            ->table('TESTBETON as TB')
-            ->join('JADWAL as JD', 'TB.KODEJADWAL', '=', 'JD.KODEJADWAL')
-            ->join('MASTERPROYEK as MP', 'JD.KODEPROYEK', '=', 'MP.KODE')
-            ->where('JD.KODEJADWAL', $KODEJADWAL)
+        // Detail Umur 14 Hari
+        $detailTes14 = (clone $baseQuery)
             ->where('TB.UMUR', '14.00')
-
             ->select(
                 'JD.NAMAPELANGGAN',
                 'MP.NAMAPROYEK',
@@ -1642,13 +1677,9 @@ class DashboardController extends Controller
             ->orderBy('JD.TANGGAL')
             ->get();
 
-        $detailTes28 = DB::connection('firebird')
-            ->table('TESTBETON as TB')
-            ->join('JADWAL as JD', 'TB.KODEJADWAL', '=', 'JD.KODEJADWAL')
-            ->join('MASTERPROYEK as MP', 'JD.KODEPROYEK', '=', 'MP.KODE')
-            ->where('JD.KODEJADWAL', $KODEJADWAL)
+        // Detail Umur 28 Hari
+        $detailTes28 = (clone $baseQuery)
             ->where('TB.UMUR', '28.00')
-
             ->select(
                 'JD.NAMAPELANGGAN',
                 'MP.NAMAPROYEK',
@@ -1666,7 +1697,7 @@ class DashboardController extends Controller
                 'TB.KET',
                 'TB.BERAT',
                 'TB.NAMA',
-                'TB.LEBIHKURANG'
+                'TB.LEBIHKURANG',
             )
             ->orderBy('TB.UMUR')
             ->orderBy('TB.BATCH')
@@ -1674,37 +1705,131 @@ class DashboardController extends Controller
             ->orderBy('JD.TANGGAL')
             ->get();
 
-// return $detailTes7;
-
+        // Format Tanggal
+        Carbon::setLocale('id');
+        $tanggal = Carbon::now()->translatedFormat('d F Y');
 
         return view('dashboard.tesbeton.detail', [
-            'beton' => $beton,
-            'jenis' => $jenis,
-            'detailTes7' => $detailTes7,
-            'detailTes14' => $detailTes14,
-            'detailTes28' => $detailTes28,
-            'namaCheckedBy' => $namaCheckedBy,
-            'namaPreparedBy' => $namaPreparedBy,
+            'beton'           => $beton,
+            'jenis'           => $jenis,
+            'detailTes7'      => $detailTes7,
+            'detailTes14'     => $detailTes14,
+            'detailTes28'     => $detailTes28,
+            'namaCheckedBy'   => $namaCheckedBy,
+            'namaPreparedBy'  => $namaPreparedBy,
+            'tanggal'         => $tanggal,
         ]);
     }
 
 
+    public function concrete_approval(Request $request, $KODEJADWAL)
+    {
+        $KODEJADWAL = decrypt($KODEJADWAL);
 
+        $request->validate([
+            'field' => 'required|string|in:TTD_CHECKEDBY,TTD_PREPAREDBY',
+        ]);
 
+        // Ambil Data Tabek Jadwal pada Firebird
+        $jadwal = DB::connection('firebird')
+            ->table('JADWAL')
+            ->where('KODEJADWAL', $KODEJADWAL)
+            ->get();
+
+        $jadwal = $jadwal->first();
+
+        if (!$jadwal) {
+            abort(404);
+        }
+
+        $nikLogin = auth()->user()->nik;
+        $field = $request->field;
+
+        // Validasi Hak Akses
+        if ($field === 'TTD_CHECKEDBY' && $nikLogin !== $jadwal->CHECKEDBY) {
+            abort(403, 'Anda tidak berhak melakukan approve sebagai Checked By.');
+        }
+
+        if ($field === 'TTD_PREPAREDBY' && $nikLogin !== $jadwal->PREPAREDBY) {
+            abort(403, 'Anda tidak berhak melakukan approve sebagai Prepared By.');
+        }
+
+        // Ambil Data Detail Beton
+        $data = DB::connection('firebird')
+            ->table('TESTBETON as TB')
+            ->join('JADWAL as JD', 'TB.KODEJADWAL', '=', 'JD.KODEJADWAL')
+            ->join('MASTERPROYEK as MP', 'JD.KODEPROYEK', '=', 'MP.KODE')
+            ->where('JD.KODEJADWAL', $KODEJADWAL)
+            ->select(
+                'JD.NAMAPELANGGAN',
+                'JD.TANGGAL',
+                'JD.MUTUBETON',
+                'JD.MUTUBETON1',
+                'JD.MUTUBETON2',
+                'JD.CHECKEDBY',
+                'JD.PREPAREDBY',
+                'TB.JENISTEST',
+                'TB.TANGGALTEST',
+                'TB.SLUMP'
+            )
+            ->get();
+
+        $data = $data->first();
+
+        if (!$data) {
+            abort(404, 'Data tidak ditemukan');
+        }
+
+        // Ambil Nama Approver
+        $namaCheckedBy  = User::where('nik', $data->CHECKEDBY)->first();
+        $namaPreparedBy = User::where('nik', $data->PREPAREDBY)->first();
+
+        $approverName = $field === 'TTD_CHECKEDBY'
+            ? ($namaCheckedBy->name ?? '-')
+            : ($namaPreparedBy->name ?? '-');
+
+        // Format Mutu Beton
+        $mutuBeton = trim(
+            "{$data->MUTUBETON} {$data->MUTUBETON1} {$data->MUTUBETON2}"
+        );
+
+        $slump = intval($data->SLUMP);
+
+        $mutuAngka = intval(substr($data->MUTUBETON, 2));
+        $nilaiFc   = ($mutuAngka * 0.83) / 10.197;
+
+        if ($data->JENISTEST === 'Silinder') {
+            $mutuBeton .= " SLUMP {$slump} (fc " . number_format($nilaiFc, 2) . ")";
+            $jenisTes  = "{$data->JENISTEST} (Luas Bidang Tekan : 176,625 cm2)";
+        } else {
+            $mutuBeton .= " SLUMP {$slump}";
+            $jenisTes  = "{$data->JENISTEST} (Luas Bidang Tekan : 225 cm2)";
+        }
+
+        // Generate QR Content
+        $qrContent =
+            "Tanggal Cor : {$data->TANGGAL}\n" .
+            "Nama Pelanggan : {$data->NAMAPELANGGAN}\n" .
+            "Mutu Beton : {$mutuBeton}\n" .
+            "Jenis Tes : {$jenisTes}\n" .
+            "Approver : {$approverName}\n" .
+            "Tanggal ACC : " . now()->format('Y-m-d') . "\n" .
+            "Tanggal Test : {$data->TANGGALTEST}";
+
+        $qrUrl = 'https://api.qrserver.com/v1/create-qr-code/?size=300x300&data='
+            . urlencode($qrContent);
+
+        // Update Database
+        DB::connection('firebird')
+            ->table('JADWAL')
+            ->where('KODEJADWAL', $KODEJADWAL)
+            ->update([
+                $field => $qrUrl
+            ]);
+
+        return back()->with('success', 'Approval berhasil disimpan');
+    }
     // End Tes Beton    
-
-
-
-
-
-
-
-
-
-
-
-
-
 
     // Ticketing
     public function indexticketing()

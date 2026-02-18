@@ -13,6 +13,33 @@ const commonAlertOptions = {
     }
 };
 
+$(document).on('click', '[data-alert="approveConfirm"]', function () {
+    let button = this;
+
+    Swal.fire({
+        title: "Are you sure?",
+        text: "You won't be able to revert this!",
+        icon: "warning",
+        showCancelButton: true,
+        confirmButtonText: "Approve",
+        ...commonAlertOptions
+    }).then((result) => {
+        if (result.isConfirmed) {
+            button.closest("form").submit();
+        }
+    });
+});
+
+function SuccessAlert() {
+    Swal.fire({
+        position: "center",
+        icon: "success",
+        title: "You have approved",
+        showConfirmButton: false,
+        timer: 1500,
+    });
+}
+
 const alerts = {
     basicMessage: () => Swal.fire("Any fool can use a computer", '', 'info', commonAlertOptions),
 

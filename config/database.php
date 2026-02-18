@@ -112,14 +112,15 @@ return [
             // 'encrypt' => env('DB_ENCRYPT', 'yes'),
             // 'trust_server_certificate' => env('DB_TRUST_SERVER_CERTIFICATE', 'false'),
         ],
-'firebird' => [
-    'driver'   => 'firebird',
-    'host'     => env('FIREBIRD_HOST'),
-    'database' => env('FIREBIRD_HOST') . ':' . env('FIREBIRD_DATABASE'),
-    'username' => env('FIREBIRD_USERNAME'),
-    'password' => env('FIREBIRD_PASSWORD'),
-    'charset'  => 'UTF8',
-],
+
+        'firebird' => [
+            'driver'   => 'firebird',
+            'host'     => env('FIREBIRD_HOST'),
+            'database' => env('FIREBIRD_HOST') . ':' . env('FIREBIRD_DATABASE'),
+            'username' => env('FIREBIRD_USERNAME'),
+            'password' => env('FIREBIRD_PASSWORD'),
+            'charset'  => 'UTF8',
+        ],
 
     ],
 
@@ -156,7 +157,7 @@ return [
 
         'options' => [
             'cluster' => env('REDIS_CLUSTER', 'redis'),
-            'prefix' => env('REDIS_PREFIX', Str::slug((string) env('APP_NAME', 'laravel')).'-database-'),
+            'prefix' => env('REDIS_PREFIX', Str::slug((string) env('APP_NAME', 'laravel')) . '-database-'),
             'persistent' => env('REDIS_PERSISTENT', false),
         ],
 

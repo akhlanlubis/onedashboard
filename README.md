@@ -276,7 +276,7 @@ Buat relasi antara model
             return $this->hasMany(Vote::class);
         }
 
-==============================================================================================================================================================
+======================================================================================================================================================
 
 # Halaman Ticketing
 
@@ -663,7 +663,7 @@ Buat relasi antara model
         Route::get('/ticketing', [ApiController::class, 'indexTicketing']);
         Route::get('/ticketing/{id}', [ApiController::class, 'indexTicketingById']);
 
-==============================================================================================================================================================
+======================================================================================================================================================
 
 # Fitur Edit Submit Tugas
 
@@ -1063,7 +1063,7 @@ Buat relasi antara model
             return $this->belongsTo(WorkOrder::class, 'spk_id');
         }
 
-==============================================================================================================================================================
+======================================================================================================================================================
 
 # Redesign Attendance Management
 
@@ -1201,7 +1201,7 @@ Menambahkan beberapa public function: (line 2154-2279)
             ]);
         }
 
-==============================================================================================================================================================
+======================================================================================================================================================
 
 # Report Tes Wajib Bulanan lewat API dari CI
 
@@ -1392,7 +1392,7 @@ Menambahkan beberapa route, seperti: (Line 136-137)
 
         Route::get('/hrd/reports/math-detail/{user_id}',[DashboardHrdController::class, 'mathDetail']);
 
-==============================================================================================================================================================
+======================================================================================================================================================
 
 # Tambah Tab Daftar P1 $ P3 pada Peformance Management
 
@@ -1406,7 +1406,16 @@ Lokasi code:
 
         public\assets\js\table\datatable.init.js
 
-Line 127-143
+Line 118-143
+
+        document.addEventListener('DOMContentLoaded', function () {
+            let table = new DataTable('#table1', {
+                dom: 'Bfrtip',
+                buttons: [
+                    'excel', 'print'
+                ]
+            });
+        });
 
         document.addEventListener('DOMContentLoaded', function () {
             let table = new DataTable('#table2', {
@@ -1560,3 +1569,647 @@ Pada public function performance
             });
             return response()->json($result->values());
         }
+
+======================================================================================================================================================
+
+# Halaman Lokasi Absen Android
+
+## Blade
+Tambahkan blade berikut.
+
+        dashboard\absensi\index.blade.php
+
+## Controller (Line 1445-1511)
+Lokasi Controller:
+
+        Controllers\DashboardController.php
+
+Detail:
+1. Menampilkan halaman absensi
+
+        public function indexabsensi()
+        {
+            $lokasiabsensi = DB::connection('firebird')
+                ->table('MASTERLOKASIABSENANDROID')
+                ->select('KODELOKASI', 'NAMALOKASI', 'LATLANG', 'STATUS', 'STATUSDINASLUAR', 'AKTIFDINASLUAR', 'AKUNLKPM')
+                ->orderBy('NAMALOKASI', 'asc')
+                ->get();
+
+            return view('dashboard.absensi.index', [
+                'lokasiabsensi' => $lokasiabsensi
+            ]);
+        }
+
+2. Melakukan create lokasi baru
+
+        public function storeabsensi(Request $request)
+            {
+                $request->validate([
+                    'NAMALOKASI' => 'required|string',
+                    'KODELOKASI' => 'required|string',
+                    'LATLANG' => 'required|string',
+                    'STATUS' => 'required|in:Y,N',
+                    'STATUSDINASLUAR' => 'required|in:Y,N',
+                    'AKTIFDINASLUAR' => 'required|in:0,1',
+                    'AKUNLKPM' => 'nullable|string',
+                ]);
+
+                DB::connection('firebird')->table('MASTERLOKASIABSENANDROID')->insert([
+                    'NAMALOKASI' => $request->NAMALOKASI,
+                    'KODELOKASI' => $request->KODELOKASI,
+                    'LATLANG' => $request->LATLANG,
+                    'STATUS' => $request->STATUS,
+                    'STATUSDINASLUAR' => $request->STATUSDINASLUAR,
+                    'AKTIFDINASLUAR' => $request->AKTIFDINASLUAR,
+                    'AKUNLKPM' => $request->AKUNLKPM,
+                ]);
+
+                return redirect()->back()->with('success', 'Data berhasil disimpan');
+            }
+
+3. Melakukan update lokasi
+
+        public function updateabsensi(Request $request, $kode)
+        {
+            $request->validate([
+                'NAMALOKASI' => 'required|string',
+                'KODELOKASI' => 'required|string',
+                'LATLANG' => 'required|string',
+                'STATUS' => 'required|in:Y,N',
+                'STATUSDINASLUAR' => 'required|in:Y,N',
+                'AKTIFDINASLUAR' => 'required|in:0,1',
+                'AKUNLKPM' => 'nullable|string',
+            ]);
+
+            DB::connection('firebird')
+                ->table('MASTERLOKASIABSENANDROID')
+                ->where('KODELOKASI', $request->OLD_KODELOKASI)
+                ->update([
+                    'KODELOKASI' => $request->KODELOKASI,
+                    'NAMALOKASI' => $request->NAMALOKASI,
+                    'LATLANG' => $request->LATLANG,
+                    'STATUS' => $request->STATUS,
+                    'STATUSDINASLUAR' => $request->STATUSDINASLUAR,
+                    'AKTIFDINASLUAR' => $request->AKTIFDINASLUAR,
+                    'AKUNLKPM' => $request->AKUNLKPM,
+                ]);
+
+            return redirect()->route('absensi.index')->with('success', 'Data berhasil diupdate');
+        }
+
+## Route ->web.php
+Tambahkan route berikut(Line 221-223)
+
+1. Menampilkan halaman tes beton
+
+        Route::get('/absensi', [DashboardController::class, 'indexabsensi'])->name('absensi.index');
+
+2. Melakukan create lokasi
+        Route::post('/absensi/store', [DashboardController::class, 'storeabsensi'])->name('absensi.store');
+
+3. Melakukan update Lokasi
+        Route::put('/absensi/update/{kode}', [DashboardController::class, 'updateabsensi'])->name('absensi.update');
+
+
+======================================================================================================================================================
+
+# Menghubungkan Ke FireBird
+
+## Providers
+Lokasi Code:
+
+        app\Providers\AppServiceProvider.php
+
+Detail -> Line 29-40
+
+        public function boot(): void
+        {
+            DB::extend('firebird', function ($config, $name) {
+                $dsn = "firebird:dbname={$config['database']};charset={$config['charset']}";
+                $pdo = new PDO(
+                    $dsn,
+                    $config['username'],
+                    $config['password']
+                );
+                return new Connection($pdo, $config['database'], $config['prefix'] ?? '', $config);
+            });
+        }
+
+## Config
+Lokasi code: 
+
+        config\database.php
+
+Detail -> 116-123
+
+        'firebird' => [
+            'driver'   => 'firebird',
+            'host'     => env('FIREBIRD_HOST'),
+            'database' => env('FIREBIRD_HOST') . ':' . env('FIREBIRD_DATABASE'),
+            'username' => env('FIREBIRD_USERNAME'),
+            'password' => env('FIREBIRD_PASSWORD'),
+            'charset'  => 'UTF8',
+        ],
+
+======================================================================================================================================================
+
+# Tes Beton (CI->Laravel)
+
+## Blade
+Tambahkan blade berikut:
+
+        dashboard\tesbeton\index.blade.php
+        dashboard\tesbeton\detail.blade.php
+
+Tambahan code pada dashboard
+Lokasi:
+
+        dashboard\index.blade.php
+
+Detail -> Line 448-522
+
+        <div class="row">
+            <div class="col-xl-12">
+                <div class="card courses-card">
+                    <div class="card-header d-flex justify-content-between align-items-center">
+                        <h5 class="card-title mb-0">Test Beton</h5>
+                        <a href="{{ route('tesbeton.index') }}"
+                            class="link link-primary fs-13 text-muted text-decoration-underline">See All<i class="bi bi-arrow-right ms-1"></i></a>
+                    </div>
+                    <div class="card-body">
+                        <div class="table-box table-responsive">
+                            <table class="table table-hover align-middle mb-0">
+                                <thead class="table-light">
+                                    <tr class="text-center">
+                                        <th width="5%">No</th>
+                                        <th>TANGGAL</th>
+                                        <th>KODE JADWAL</th>
+                                        <th>PELANGGAN</th>
+                                        <th>CABANG</th>
+                                        <th>MUTU</th>
+                                        <th>PRINT</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach ($tesbeton as $ts)
+                                        @php
+                                            $mutubeton1 = $ts->MUTUBETON1;
+                                            if ($ts->MUTUBETON1 == 'BP') {
+                                                $mutubeton1 = 'BATU PECAH';
+                                            } elseif ($ts->MUTUBETON1 == 'BK') {
+                                                $mutubeton1 = 'BATU KERIKIL';
+                                            } elseif ($ts->MUTUBETON1 == 'BSCREANING') {
+                                                $mutubeton1 = 'BATU SCREANING';
+                                            } elseif ($ts->MUTUBETON1 == 'MORTAR') {
+                                                $mutubeton1 = 'MORTAR';
+                                            }
+                                        @endphp
+                                        <tr class="text-center">
+                                            <td>{{ $loop->iteration }}</td>
+                                            <td class="text-center">
+                                                <p class="text-muted mb-0 font-size-12">
+                                                    Jadwal :
+                                                    {{ \Carbon\Carbon::parse($ts->TANGGALJADWAL)->format('d M, Y') }}
+                                                </p>
+                                                <p class="text-muted mb-0 font-size-12">
+                                                    Tiket :
+                                                    {{ \Carbon\Carbon::parse($ts->TANGGALTIKET)->format('d M, Y') }}
+                                                </p>
+                                            </td>
+                                            <td>{{ $ts->KODEJADWAL }}</td>
+                                            <td>{{ $ts->PELANGGAN }}</td>
+                                            <td>{{ $ts->CABANG }}</td>
+                                            <td class="text-center">
+                                                <p class="text-muted mb-0 font-size-12">
+                                                    {{ $ts->KELAS }} / {{ $ts->MUTUBETON2 }} / SLUMP
+                                                    {{ intval($ts->SLUMP) }}
+                                                </p>
+                                                <p class="text-muted mb-0 font-size-12">
+                                                    {{ $mutubeton1 }}
+                                                </p>
+                                            </td>
+                                            <td>
+                                                <a href="{{ route('tesbeton.detail', encrypt($ts->KODEJADWAL)) }}"
+                                                    class="btn btn-info btn-sm">
+                                                    <i class="bi bi-eye"></i>
+                                                </a>
+                                            </td>
+                                        </tr>
+                                    @endforeach
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+## Controller
+1. Untuk Dashboard -> Line 284-279 -> tepatnya di dalam public function index
+
+        // Card Tes Beton
+        $nikLogin = auth()->user()->nik;
+        $tesbeton = DB::connection('firebird')
+            ->table('TIKET as TK')
+            ->join('JADWAL as JD', 'JD.KODEJADWAL', '=', 'TK.KODEJADWAL')
+            ->select(
+                'TK.KODEJADWAL',
+                'TK.PELANGGAN',
+                'TK.CABANG',
+                'TK.KELAS',
+                'TK.MUTUBETON1',
+                'TK.MUTUBETON2',
+                'TK.SLUMP',
+                'JD.TANGGAL as TANGGALJADWAL',
+                'TK.TANGGAL as TANGGALTIKET',
+                'JD.CHECKEDBY',
+                'JD.PREPAREDBY',
+                'JD.TTD_CHECKEDBY',
+                'JD.TTD_PREPAREDBY'
+            )
+            ->where(function ($query) use ($nikLogin) {
+                $query->where(function ($q) use ($nikLogin) {
+                    $q->where('JD.CHECKEDBY', $nikLogin)
+                        ->whereNull('JD.TTD_CHECKEDBY');
+                })
+                    ->orWhere(function ($q) use ($nikLogin) {
+                        $q->where('JD.PREPAREDBY', $nikLogin)
+                            ->whereNull('JD.TTD_PREPAREDBY');
+                    });
+            })
+            ->distinct()
+            ->get();
+
+2. Menampilkan halaman Tes Beton (Line 1514-1559)
+
+        public function indextesbeton(Request $request)
+        {
+            // Query Data
+            $tesbeton = DB::connection('firebird')
+                ->table('TIKET as TK')
+                ->join('JADWAL as JD', 'JD.KODEJADWAL', '=', 'TK.KODEJADWAL')
+                ->select(
+                    'TK.KODEJADWAL',
+                    'TK.PELANGGAN',
+                    'TK.CABANG',
+                    'TK.KELAS',
+                    'TK.MUTUBETON1',
+                    'TK.MUTUBETON2',
+                    'TK.SLUMP',
+                    'JD.TANGGAL as TANGGALJADWAL',
+                    'TK.TANGGAL as TANGGALTIKET'
+                )
+                ->where(function ($query) {
+                    $query->whereNotNull('JD.CHECKEDBY')
+                        ->orWhereNotNull('JD.PREPAREDBY');
+                })
+                ->when($request->startDate, function ($query) use ($request) {
+                    $query->where('TK.TANGGAL', $request->startDate);
+                })
+                ->when(
+                    $request->listCabang && $request->listCabang !== 'SEMUA CABANG',
+                    function ($query) use ($request) {
+                        $query->where('TK.CABANG', $request->listCabang);
+                    }
+                )
+                ->distinct()
+                ->get();
+
+            // List Cabang
+            $cabang = DB::connection('firebird')
+                ->table('TIKET')
+                ->select('CABANG')
+                ->distinct()
+                ->orderBy('CABANG')
+                ->get();
+
+            return view('dashboard.tesbeton.index', [
+                'tesbeton' => $tesbeton,
+                'cabang' => $cabang,
+            ]);
+        }
+
+3. Menampilkan Halaman Detail Tes Beton (Line 1561-1722)
+
+        public function detailtesbeton($KODEJADWAL)
+        {
+            $KODEJADWAL = decrypt($KODEJADWAL);
+
+            // Base Query
+            $baseQuery = DB::connection('firebird')
+                ->table('TESTBETON as TB')
+                ->join('JADWAL as JD', 'TB.KODEJADWAL', '=', 'JD.KODEJADWAL')
+                ->join('MASTERPROYEK as MP', 'JD.KODEPROYEK', '=', 'MP.KODE')
+                ->where('JD.KODEJADWAL', $KODEJADWAL);
+
+            // Master Data
+            $masterTes = (clone $baseQuery)
+                ->select(
+                    'JD.KODEJADWAL',
+                    'JD.NAMAPELANGGAN',
+                    'MP.NAMAPROYEK',
+                    'JD.LOKASI as LOKASIPROYEK',
+                    'TB.BATCH',
+                    'JD.TANGGAL',
+                    'TB.TANGGALTEST',
+                    'TB.UMUR',
+                    'JD.MUTUBETON',
+                    'JD.MUTUBETON1',
+                    'JD.MUTUBETON2',
+                    'TB.SLUMP',
+                    'TB.KN',
+                    'TB.KG',
+                    'TB.PREDIKSI',
+                    'TB.KET',
+                    'TB.BERAT',
+                    'TB.NAMA',
+                    'TB.LEBIHKURANG',
+                    'JD.CHECKEDBY',
+                    'JD.PREPAREDBY',
+                    'JD.TTD_CHECKEDBY',
+                    'JD.TTD_PREPAREDBY',
+                )
+                ->orderBy('TB.UMUR')
+                ->orderBy('TB.BATCH')
+                ->orderBy('JD.MUTUBETON')
+                ->orderBy('JD.TANGGAL')
+                ->get();
+
+            $beton = $masterTes->first();
+
+            if (!$beton) {
+                abort(404);
+            }
+
+            // Jenis Test
+            $jenis = DB::connection('firebird')
+                ->table('TESTBETON')
+                ->where('KODEJADWAL', $KODEJADWAL)
+                ->select('JENISTEST')
+                ->get();
+
+            $jenis = $jenis->first();
+
+            // Nama User
+            $namaCheckedBy  = User::where('nik', $beton->CHECKEDBY)->first();
+            $namaPreparedBy = User::where('nik', $beton->PREPAREDBY)->first();
+
+            // Detail Umur 7 Hari
+            $detailTes7 = (clone $baseQuery)
+                ->where('TB.UMUR', '7.00')
+                ->select(
+                    'JD.NAMAPELANGGAN',
+                    'MP.NAMAPROYEK',
+                    'JD.LOKASI as LOKASIPROYEK',
+                    'TB.BATCH',
+                    'JD.TANGGAL',
+                    'TB.TANGGALTEST',
+                    'TB.UMUR',
+                    'JD.MUTUBETON',
+                    'JD.MUTUBETON2',
+                    'TB.SLUMP',
+                    'TB.KN',
+                    'TB.KG',
+                    'TB.PREDIKSI',
+                    'TB.KET',
+                    'TB.BERAT',
+                    'TB.NAMA',
+                    'TB.LEBIHKURANG',
+                )
+                ->orderBy('TB.UMUR')
+                ->orderBy('TB.BATCH')
+                ->orderBy('JD.MUTUBETON')
+                ->orderBy('JD.TANGGAL')
+                ->get();
+
+            // Detail Umur 14 Hari
+            $detailTes14 = (clone $baseQuery)
+                ->where('TB.UMUR', '14.00')
+                ->select(
+                    'JD.NAMAPELANGGAN',
+                    'MP.NAMAPROYEK',
+                    'JD.LOKASI as LOKASIPROYEK',
+                    'TB.BATCH',
+                    'JD.TANGGAL',
+                    'TB.TANGGALTEST',
+                    'TB.UMUR',
+                    'JD.MUTUBETON',
+                    'JD.MUTUBETON2',
+                    'TB.SLUMP',
+                    'TB.KN',
+                    'TB.KG',
+                    'TB.PREDIKSI',
+                    'TB.KET',
+                    'TB.BERAT',
+                    'TB.NAMA',
+                    'TB.LEBIHKURANG'
+                )
+                ->orderBy('TB.UMUR')
+                ->orderBy('TB.BATCH')
+                ->orderBy('JD.MUTUBETON')
+                ->orderBy('JD.TANGGAL')
+                ->get();
+
+            // Detail Umur 28 Hari
+            $detailTes28 = (clone $baseQuery)
+                ->where('TB.UMUR', '28.00')
+                ->select(
+                    'JD.NAMAPELANGGAN',
+                    'MP.NAMAPROYEK',
+                    'JD.LOKASI as LOKASIPROYEK',
+                    'TB.BATCH',
+                    'JD.TANGGAL',
+                    'TB.TANGGALTEST',
+                    'TB.UMUR',
+                    'JD.MUTUBETON',
+                    'JD.MUTUBETON2',
+                    'TB.SLUMP',
+                    'TB.KN',
+                    'TB.KG',
+                    'TB.PREDIKSI',
+                    'TB.KET',
+                    'TB.BERAT',
+                    'TB.NAMA',
+                    'TB.LEBIHKURANG',
+                )
+                ->orderBy('TB.UMUR')
+                ->orderBy('TB.BATCH')
+                ->orderBy('JD.MUTUBETON')
+                ->orderBy('JD.TANGGAL')
+                ->get();
+
+            // Format Tanggal
+            Carbon::setLocale('id');
+            $tanggal = Carbon::now()->translatedFormat('d F Y');
+
+            return view('dashboard.tesbeton.detail', [
+                'beton'           => $beton,
+                'jenis'           => $jenis,
+                'detailTes7'      => $detailTes7,
+                'detailTes14'     => $detailTes14,
+                'detailTes28'     => $detailTes28,
+                'namaCheckedBy'   => $namaCheckedBy,
+                'namaPreparedBy'  => $namaPreparedBy,
+                'tanggal'         => $tanggal,
+            ]);
+        }
+
+4. Untuk melakukan approve dan menggenerate QR (Line 1725-1831)
+
+        public function concrete_approval(Request $request, $KODEJADWAL)
+        {
+            $KODEJADWAL = decrypt($KODEJADWAL);
+
+            $request->validate([
+                'field' => 'required|string|in:TTD_CHECKEDBY,TTD_PREPAREDBY',
+            ]);
+
+            // Ambil Data Tabek Jadwal pada Firebird
+            $jadwal = DB::connection('firebird')
+                ->table('JADWAL')
+                ->where('KODEJADWAL', $KODEJADWAL)
+                ->get();
+
+            $jadwal = $jadwal->first();
+
+            if (!$jadwal) {
+                abort(404);
+            }
+
+            $nikLogin = auth()->user()->nik;
+            $field = $request->field;
+
+            // Validasi Hak Akses
+            if ($field === 'TTD_CHECKEDBY' && $nikLogin !== $jadwal->CHECKEDBY) {
+                abort(403, 'Anda tidak berhak melakukan approve sebagai Checked By.');
+            }
+
+            if ($field === 'TTD_PREPAREDBY' && $nikLogin !== $jadwal->PREPAREDBY) {
+                abort(403, 'Anda tidak berhak melakukan approve sebagai Prepared By.');
+            }
+
+            // Ambil Data Detail Beton
+            $data = DB::connection('firebird')
+                ->table('TESTBETON as TB')
+                ->join('JADWAL as JD', 'TB.KODEJADWAL', '=', 'JD.KODEJADWAL')
+                ->join('MASTERPROYEK as MP', 'JD.KODEPROYEK', '=', 'MP.KODE')
+                ->where('JD.KODEJADWAL', $KODEJADWAL)
+                ->select(
+                    'JD.NAMAPELANGGAN',
+                    'JD.TANGGAL',
+                    'JD.MUTUBETON',
+                    'JD.MUTUBETON1',
+                    'JD.MUTUBETON2',
+                    'JD.CHECKEDBY',
+                    'JD.PREPAREDBY',
+                    'TB.JENISTEST',
+                    'TB.TANGGALTEST',
+                    'TB.SLUMP'
+                )
+                ->get();
+
+            $data = $data->first();
+
+            if (!$data) {
+                abort(404, 'Data tidak ditemukan');
+            }
+
+            // Ambil Nama Approver
+            $namaCheckedBy  = User::where('nik', $data->CHECKEDBY)->first();
+            $namaPreparedBy = User::where('nik', $data->PREPAREDBY)->first();
+
+            $approverName = $field === 'TTD_CHECKEDBY'
+                ? ($namaCheckedBy->name ?? '-')
+                : ($namaPreparedBy->name ?? '-');
+
+            // Format Mutu Beton
+            $mutuBeton = trim(
+                "{$data->MUTUBETON} {$data->MUTUBETON1} {$data->MUTUBETON2}"
+            );
+
+            $slump = intval($data->SLUMP);
+
+            $mutuAngka = intval(substr($data->MUTUBETON, 2));
+            $nilaiFc   = ($mutuAngka * 0.83) / 10.197;
+
+            if ($data->JENISTEST === 'Silinder') {
+                $mutuBeton .= " SLUMP {$slump} (fc " . number_format($nilaiFc, 2) . ")";
+                $jenisTes  = "{$data->JENISTEST} (Luas Bidang Tekan : 176,625 cm2)";
+            } else {
+                $mutuBeton .= " SLUMP {$slump}";
+                $jenisTes  = "{$data->JENISTEST} (Luas Bidang Tekan : 225 cm2)";
+            }
+
+            // Generate QR Content
+            $qrContent =
+                "Tanggal Cor : {$data->TANGGAL}\n" .
+                "Nama Pelanggan : {$data->NAMAPELANGGAN}\n" .
+                "Mutu Beton : {$mutuBeton}\n" .
+                "Jenis Tes : {$jenisTes}\n" .
+                "Approver : {$approverName}\n" .
+                "Tanggal ACC : " . now()->format('Y-m-d') . "\n" .
+                "Tanggal Test : {$data->TANGGALTEST}";
+
+            $qrUrl = 'https://api.qrserver.com/v1/create-qr-code/?size=300x300&data='
+                . urlencode($qrContent);
+
+            // Update Database
+            DB::connection('firebird')
+                ->table('JADWAL')
+                ->where('KODEJADWAL', $KODEJADWAL)
+                ->update([
+                    $field => $qrUrl
+                ]);
+
+            return back()->with('success', 'Approval berhasil disimpan');
+        }
+
+## Route -> web.php
+Tambahkan route berikut. (Line 226-228)
+
+1. Menampilkan halaman tes beton
+
+        Route::get('/tes_beton', [DashboardController::class, 'indextesbeton'])->name('tesbeton.index');
+
+2. Menampilkan halaman detail tes beton
+
+        Route::get('/tesbeton/detail/{KODEJADWAL}', [DashboardController::class, 'detailtesbeton'])->name('tesbeton.detail');
+
+3. Melakukan Approve dan generate QR
+        Route::post('/concrete-approval/{KODEJADWAL}',[DashboardController::class, 'concrete_approval'])->name('concrete.approval');
+
+## Tambaha Code JS / Sweet Alert
+Lokasi code:
+
+        public\assets\js\ui\sweetalert.init.js
+
+Detail -> line 16-41
+
+        $(document).on('click', '[data-alert="approveConfirm"]', function () {
+            let button = this;
+
+            Swal.fire({
+                title: "Are you sure?",
+                text: "You won't be able to revert this!",
+                icon: "warning",
+                showCancelButton: true,
+                confirmButtonText: "Approve",
+                ...commonAlertOptions
+            }).then((result) => {
+                if (result.isConfirmed) {
+                    button.closest("form").submit();
+                }
+            });
+        });
+
+        function SuccessAlert() {
+            Swal.fire({
+                position: "center",
+                icon: "success",
+                title: "You have approved",
+                showConfirmButton: false,
+                timer: 1500,
+            });
+        }
+
+======================================================================================================================================================

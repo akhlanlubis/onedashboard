@@ -21,7 +21,7 @@
                     <div class="d-flex align-items-center gap-3">
                         <div class="shrink-0 d-flex justify-content-center align-items-center rounded-circle bg-primary-subtle text-primary fs-4"
                             style="width:60px; height:60px;">
-                            <i class="bi bi-geo-alt"></i>
+                            <i class="bi bi-clipboard-data"></i>
                         </div>
                         <h5 class="mb-0 fw-bold">Data Tes Beton</h5>
                     </div>
@@ -103,13 +103,12 @@
                                             <p class="text-muted mb-0 font-size-12">
                                                 {{ $mutubeton1 }}
                                             </p>
+                                        </td>
                                         <td>
                                             <a href="{{ route('tesbeton.detail', encrypt($ts->KODEJADWAL)) }}"
                                                 class="btn btn-info btn-sm">
                                                 <i class="bi bi-eye"></i>
                                             </a>
-                                        </td>
-
                                         </td>
                                     </tr>
                                 @endforeach
