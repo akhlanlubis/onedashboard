@@ -2178,7 +2178,7 @@ Tambahkan route berikut. (Line 226-228)
 3. Melakukan Approve dan generate QR
         Route::post('/concrete-approval/{KODEJADWAL}',[DashboardController::class, 'concrete_approval'])->name('concrete.approval');
 
-## Tambaha Code JS / Sweet Alert
+## Tambahan Code JS / Sweet Alert
 Lokasi code:
 
         public\assets\js\ui\sweetalert.init.js

@@ -309,10 +309,10 @@
                         @endphp
 
                         <div class="row mt-8">
-                            <div class="col-12 text-end mb-0">
+                            {{-- <div class="col-12 text-end mb-0">
                                 Pekanbaru, {{ $tanggal }}
-                            </div>
-                            <div class="col-6 text-start">
+                            </div> --}}
+                            {{-- <div class="col-6 text-start">
                                 Checked By
                             </div>
                             <div class="col-6 text-end">
@@ -360,8 +360,75 @@
                             </div>
                             <div class="col-6 text-end mt-4">
                                 {{ $namaPreparedBy->name ?? '-' }}
-                            </div>
+                            </div> --}}
                         </div>
+                        <table class="table table-borderless text-center align-middle m-0">
+
+                            <tbody>
+                                <tr class="text-center">
+                                    <td></td>
+                                    <td></td>
+                                    <td class="pb-0 fs-6 text-end" width="30%">Pekanbaru, {{ $tanggal }}</td>
+                                </tr>
+                                <tr class="text-center">
+                                    <td class="p-0 fs-6" width="32%">Checked By</td>
+                                    <td></td>
+                                    <td class="p-0 fs-6" width="32%">Prepared By</td>
+                                </tr>
+
+                                <tr class="text-center">
+                                    <td class="p-2" width="32%">
+                                        @if (!empty($beton->TTD_CHECKEDBY))
+                                            <img src="{{ $beton->TTD_CHECKEDBY }}" width="90">
+                                        @elseif ($nikLogin == $beton->CHECKEDBY)
+                                            <form action="{{ route('concrete.approval', encrypt($beton->KODEJADWAL)) }}"
+                                                method="POST">
+                                                @csrf
+                                                <input type="hidden" name="field" value="TTD_CHECKEDBY">
+                                                <button type="button" class="btn btn-sm btn-success"
+                                                    data-alert="approveConfirm">
+                                                    Approve
+                                                </button>
+                                            </form>
+                                        @else
+                                            <button type="button" class="btn btn-sm btn-secondary" disabled>
+                                                <i class="bi bi-lock-fill me-1"></i> Approve
+                                            </button>
+                                        @endif
+                                    </td>
+
+                                    <td></td>
+
+                                    <td class="p-2" width="32%">
+                                        @if (!empty($beton->TTD_PREPAREDBY))
+                                            <img src="{{ $beton->TTD_PREPAREDBY }}" width="90">
+                                        @elseif ($nikLogin == $beton->PREPAREDBY)
+                                            <form action="{{ route('concrete.approval', encrypt($beton->KODEJADWAL)) }}"
+                                                method="POST">
+                                                @csrf
+                                                <input type="hidden" name="field" value="TTD_PREPAREDBY">
+                                                <button type="button" class="btn btn-sm btn-success"
+                                                    data-alert="approveConfirm">
+                                                    Approve
+                                                </button>
+                                            </form>
+                                        @else
+                                            <button type="button" class="btn btn-sm btn-secondary" disabled>
+                                                <i class="bi bi-lock-fill me-1"></i> Approve
+                                            </button>
+                                        @endif
+                                    </td>
+                                </tr>
+
+                                <tr class="text-center">
+                                    <td class="p-2 fs-6" width="32%">{{ $namaCheckedBy->name ?? '-' }}</td>
+                                    <td></td>
+                                    <td class="p-2 fs-6" width="32%">{{ $namaPreparedBy->name ?? '-' }}</td>
+                                </tr>
+                            </tbody>
+                        </table>
+
+
                         {{-- <div class="card-group">
                             <div class="card">
                                 <div class="card-body text-center">
@@ -419,7 +486,8 @@
                         </div> --}}
                         <div class="d-print-none mt-3">
                             <div class="float-end">
-                                <button onclick="history.back()" class="btn btn-light btn-sm waves-effect waves-light">
+                                <button type="button" onclick="window.history.back();"
+                                    class="btn btn-light btn-sm waves-effect waves-light">
                                     <i class="bi bi-arrow-left"></i> KEMBALI
                                 </button>
                                 <button onclick="window.print()"
@@ -428,9 +496,7 @@
                                 </button>
                             </div>
                         </div>
-
                     </div>
-
                 </div>
             </div>
         </div>

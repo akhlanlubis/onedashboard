@@ -1514,6 +1514,37 @@ class DashboardController extends Controller
     public function indextesbeton(Request $request)
     {
         // Query Data
+        // $tesbeton = DB::connection('firebird')
+        //     ->table('TIKET as TK')
+        //     ->join('JADWAL as JD', 'JD.KODEJADWAL', '=', 'TK.KODEJADWAL')
+        //     ->select(
+        //         'TK.KODEJADWAL',
+        //         'TK.PELANGGAN',
+        //         'TK.CABANG',
+        //         'TK.KELAS',
+        //         'TK.MUTUBETON1',
+        //         'TK.MUTUBETON2',
+        //         'TK.SLUMP',
+        //         'JD.TANGGAL as TANGGALJADWAL',
+        //         'TK.TANGGAL as TANGGALTIKET'
+        //     )
+        //     ->where(function ($query) {
+        //         $query->whereNotNull('JD.CHECKEDBY')
+        //             ->orWhereNotNull('JD.PREPAREDBY');
+        //     })
+        //     ->when($request->startDate, function ($query) use ($request) {
+        //         $query->where('TK.TANGGAL', $request->startDate);
+        //     })
+        //     ->when(
+        //         $request->listCabang && $request->listCabang !== 'SEMUA CABANG',
+        //         function ($query) use ($request) {
+        //             $query->where('TK.CABANG', $request->listCabang);
+        //         }
+        //     )
+        //     ->distinct()
+        //     ->get();
+
+        $nikLogin = auth()->user()->nik;
         $tesbeton = DB::connection('firebird')
             ->table('TIKET as TK')
             ->join('JADWAL as JD', 'JD.KODEJADWAL', '=', 'TK.KODEJADWAL')
@@ -1539,6 +1570,24 @@ class DashboardController extends Controller
                 $request->listCabang && $request->listCabang !== 'SEMUA CABANG',
                 function ($query) use ($request) {
                     $query->where('TK.CABANG', $request->listCabang);
+                }
+            )
+
+            // Filter Login
+            ->when(
+                !$request->startDate &&
+                    (!$request->listCabang || $request->listCabang === 'SEMUA CABANG'),
+                function ($query) use ($nikLogin) {
+                    $query->where(function ($q) use ($nikLogin) {
+                        $q->where(function ($sub) use ($nikLogin) {
+                            $sub->where('JD.CHECKEDBY', $nikLogin)
+                                ->whereNull('JD.TTD_CHECKEDBY');
+                        })
+                            ->orWhere(function ($sub) use ($nikLogin) {
+                                $sub->where('JD.PREPAREDBY', $nikLogin)
+                                    ->whereNull('JD.TTD_PREPAREDBY');
+                            });
+                    });
                 }
             )
             ->distinct()
@@ -1583,7 +1632,8 @@ class DashboardController extends Controller
                 'JD.MUTUBETON',
                 'JD.MUTUBETON1',
                 'JD.MUTUBETON2',
-                'TB.SLUMP',
+                // 'TB.SLUMP',
+                'JD.SLUMP',
                 'TB.KN',
                 'TB.KG',
                 'TB.PREDIKSI',

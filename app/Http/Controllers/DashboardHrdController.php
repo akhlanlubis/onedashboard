@@ -422,10 +422,12 @@ class DashboardHrdController extends Controller
         $data = Employee::query()
             ->join('users', 'users.id', '=', 'employees.user_id')
             // ->join('positions', 'positions.id', '=', 'employees.position_id')
+            ->leftJoin('users as p1', 'p1.nik', '=', 'employees.PENILAI_1')
+            ->leftJoin('users as p3', 'p3.nik', '=', 'employees.PENILAI_3')
             ->where('AKTIF', 'Y')
             ->where('BKNKARYAWAN', 'N')
-            ->where('user_id', '!=', 21)
-            ->where('user_id', '!=', 22)
+            ->where('user_id', '!=', 1073)
+            ->where('user_id', '!=', 1085)
             ->with([
                 'user:id,name,nik',
                 'position'
@@ -436,6 +438,10 @@ class DashboardHrdController extends Controller
                 'employees.JABATAN',
                 'employees.BAGIAN as LOKASI',
                 'employees.position_id',
+                'employees.PENILAI_1',
+                'p1.name as nama_penilai_1',
+                'employees.PENILAI_3',
+                'p3.name as nama_penilai_3',
             )
 
             // P1
@@ -447,41 +453,6 @@ class DashboardHrdController extends Controller
                     ->whereMonth('T.BULAN', $month)
                     ->whereYear('T.BULAN', $year);
             }, 'P1')
-
-            // Total yg harus dinilai P1
-            ->selectSub(function ($q) {
-                $q->from('employees as e')
-                    ->selectRaw('COUNT(*)')
-                    ->whereColumn('e.PENILAI_1', 'users.nik');
-            }, 'total_dinilai')
-
-            // Total yg sudah dinilai P1
-            ->selectSub(function ($q) use ($month, $year) {
-                $q->from('evaluations as ev')
-                    ->selectRaw('COUNT(DISTINCT ev.NIK)')
-                    ->whereColumn('ev.NIKPENILAI', 'users.nik')
-                    ->where('ev.TIPEPENILAI', 'P1')
-                    ->whereMonth('ev.BULAN', $month)
-                    ->whereYear('ev.BULAN', $year);
-            }, 'sudah_dinilai')
-
-            // Total yg harus dinilai P3
-            ->selectSub(function ($q) {
-                $q->from('employees as e')
-                    ->selectRaw('COUNT(*)')
-                    ->whereColumn('e.PENILAI_3', 'users.nik');
-            }, 'total_dinilai_p3')
-
-            // Total yg sudah dinilai P3
-            ->selectSub(function ($q) use ($month, $year) {
-                $q->from('evaluations as ev')
-                    ->join('employees as e', 'e.nik', '=', 'ev.NIK')
-                    ->selectRaw('COUNT(DISTINCT ev.NIK)')
-                    ->whereColumn('ev.NIKPENILAI', 'users.nik')
-                    ->where('ev.TIPEPENILAI', 'P3')
-                    ->whereMonth('ev.BULAN', $month)
-                    ->whereYear('ev.BULAN', $year);
-            }, 'sudah_dinilai_p3')
 
             // ->selectSub(function ($q) use ($month, $year) {
             //     $q->from('wla_task_assessments as T')
@@ -554,6 +525,45 @@ class DashboardHrdController extends Controller
                     ->limit(1);
             }, 'CATATANP3')
 
+            // Total yg harus dinilai P1
+            ->selectSub(function ($q) {
+                $q->from('employees as e')
+                    ->selectRaw('COUNT(*)')
+                    ->where('AKTIF', 'Y')
+                    ->where('BKNKARYAWAN', 'N')
+                    ->whereColumn('e.PENILAI_1', 'users.nik');
+            }, 'total_dinilai')
+
+            // Total yg sudah dinilai P1
+            ->selectSub(function ($q) use ($month, $year) {
+                $q->from('evaluations as ev')
+                    ->selectRaw('COUNT(DISTINCT ev.NIK)')
+                    ->whereColumn('ev.NIKPENILAI', 'users.nik')
+                    ->where('ev.TIPEPENILAI', 'P1')
+                    ->whereMonth('ev.BULAN', $month)
+                    ->whereYear('ev.BULAN', $year);
+            }, 'sudah_dinilai')
+
+            // Total yg harus dinilai P3
+            ->selectSub(function ($q) {
+                $q->from('employees as e')
+                    ->selectRaw('COUNT(*)')
+                    ->where('AKTIF', 'Y')
+                    ->where('BKNKARYAWAN', 'N')
+                    ->whereColumn('e.PENILAI_3', 'users.nik');
+            }, 'total_dinilai_p3')
+
+            // Total yg sudah dinilai P3
+            ->selectSub(function ($q) use ($month, $year) {
+                $q->from('evaluations as ev')
+                    ->selectRaw('COUNT(DISTINCT ev.NIK)')
+                    ->whereColumn('ev.NIKPENILAI', 'users.nik')
+                    ->where('ev.TIPEPENILAI', 'P3')
+                    ->whereMonth('ev.BULAN', $month)
+                    ->whereYear('ev.BULAN', $year);
+            }, 'sudah_dinilai_p3')
+
+
             ->orderBy('users.nik', 'asc')
             ->get()
             ->map(function ($row) {
@@ -562,6 +572,10 @@ class DashboardHrdController extends Controller
                     'NAMA' => $row->user->name ?? '-',
                     'JABATAN' => $row->position->name ?? '-',
                     'LOKASI' => $row->LOKASI,
+                    'PENILAI_1' => $row->PENILAI_1,
+                    'NAMA_PENILAI_1' => $row->nama_penilai_1 ?? '-',
+                    'PENILAI_3' => $row->PENILAI_3,
+                    'NAMA_PENILAI_3' => $row->nama_penilai_3 ?? '-',
                     'P1' => $row->P1,
                     'P2' => $row->P2,
                     'P3' => $row->P3,
@@ -583,7 +597,6 @@ class DashboardHrdController extends Controller
             'performance_indicators' => $data,
             'penilai_1' => $penilai_1,
             'penilai_3' => $penilai_3,
-            // 'indicator_individuals' => Indicator::where('type', 'individu')->get(),
             'indicator_teams' => DivisionIndicator::with('indicator', 'position')->whereHas('indicator')->get(),
             'divisions' => Division::all(),
             'positions' => Position::all(),
@@ -591,53 +604,88 @@ class DashboardHrdController extends Controller
         ]);
     }
 
-    public function detailP1($nik)
+    public function detailP1(Request $request, $nik)
     {
+        $month = Carbon::now()->subMonth()->month;
+        $year = Carbon::now()->subMonth()->year;
+
+        $startDate = $request->start_date
+            ? Carbon::parse($request->start_date)->startOfDay()
+            : Carbon::create($year, $month, 1)->startOfMonth(); // fallback
+
+        $endDate = $request->end_date
+            ? Carbon::parse($request->end_date)->endOfDay()
+            : Carbon::create($year, $month, 1)->endOfMonth(); // fallback
+
         $bawahan = Employee::with('user')
             ->where('PENILAI_1', $nik)
+            ->where('AKTIF', 'Y')
+            ->where('BKNKARYAWAN', 'N')
             ->get();
 
         $evaluasi = DB::table('evaluations')
             ->where('TIPEPENILAI', 'P1')
             ->where('NIKPENILAI', $nik)
+            ->whereBetween('BULAN', [$startDate, $endDate])
             ->pluck('NIK')
+            ->map(fn($v) => strtoupper(trim($v)))
             ->unique()
-            ->map(fn($v) => trim($v))
             ->toArray();
-        $result = $bawahan->map(function ($item) use ($evaluasi) {
-            $nikUser = $item->user->nik ?? null;
-            $status = in_array($nikUser, $evaluasi);
-            return [
-                'nik'    => $nikUser,
-                'name'   => $item->user->name ?? '-',
-                'status' => $status ? 'Sudah Dinilai' : 'Belum Dinilai'
-            ];
-        });
+
+
+$result = $bawahan->map(function ($item) use ($evaluasi) {
+    $nikUser = strtoupper(trim($item->user->nik ?? ''));
+    $status = in_array($nikUser, $evaluasi);
+
+    return [
+        'nik'    => $nikUser,
+        'name'   => $item->user->name ?? '-',
+        'status' => $status ? 'Sudah Dinilai' : 'Belum Dinilai'
+    ];
+});
+
         return response()->json($result->values());
     }
 
-    public function detailP3($nik)
+    public function detailP3(Request $request, $nik)
     {
+        $month = Carbon::now()->subMonth()->month;
+        $year = Carbon::now()->subMonth()->year;
+
+        $startDate = $request->start_date
+            ? Carbon::parse($request->start_date)->startOfDay()
+            : Carbon::create($year, $month, 1)->startOfMonth(); // fallback
+
+        $endDate = $request->end_date
+            ? Carbon::parse($request->end_date)->endOfDay()
+            : Carbon::create($year, $month, 1)->endOfMonth(); // fallback
+
         $bawahan = Employee::with('user')
             ->where('PENILAI_3', $nik)
+            ->where('AKTIF', 'Y')
+            ->where('BKNKARYAWAN', 'N')
             ->get();
 
         $evaluasi = DB::table('evaluations')
             ->where('TIPEPENILAI', 'P3')
             ->where('NIKPENILAI', $nik)
+            ->whereBetween('BULAN', [$startDate, $endDate])
             ->pluck('NIK')
+            ->map(fn($v) => strtoupper(trim($v)))
             ->unique()
-            ->map(fn($v) => trim($v))
             ->toArray();
-        $result = $bawahan->map(function ($item) use ($evaluasi) {
-            $nikUser = $item->user->nik ?? null;
-            $status = in_array($nikUser, $evaluasi);
-            return [
-                'nik'    => $nikUser,
-                'name'   => $item->user->name ?? '-',
-                'status' => $status ? 'Sudah Dinilai' : 'Belum Dinilai'
-            ];
-        });
+
+$result = $bawahan->map(function ($item) use ($evaluasi) {
+    $nikUser = strtoupper(trim($item->user->nik ?? ''));
+    $status = in_array($nikUser, $evaluasi);
+
+    return [
+        'nik'    => $nikUser,
+        'name'   => $item->user->name ?? '-',
+        'status' => $status ? 'Sudah Dinilai' : 'Belum Dinilai'
+    ];
+});
+
         return response()->json($result->values());
     }
 

@@ -29,7 +29,8 @@
             </div>
             <div class="card-body">
                 <div class="card">
-                    <form method="GET" action="{{ route('tesbeton.index') }}">
+                    <div class="mb-5">
+                                            <form method="GET" action="{{ route('tesbeton.index') }}">
                         <div class="row">
                             <div class="col-xl-4 col-md-12 col-sm-12 mt-2">
                                 <div class="input-group shadow">
@@ -54,6 +55,8 @@
                             </div>
                         </div>
                     </form>
+                    </div>
+
 
                     <div class="table-box table-responsive">
                         <table id="alternative-pagination" class="table table-hover align-middle mb-0">
