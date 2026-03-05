@@ -30,31 +30,31 @@
             <div class="card-body">
                 <div class="card">
                     <div class="mb-5">
-                                            <form method="GET" action="{{ route('tesbeton.index') }}">
-                        <div class="row">
-                            <div class="col-xl-4 col-md-12 col-sm-12 mt-2">
-                                <div class="input-group shadow">
-                                    <input type="date" id="startDate" name="startDate" class="form-control"
-                                        value="{{ request('startDate') }}">
-                                    <select name="listCabang" id="listCabang" class="form-select">
-                                        <option value="SEMUA CABANG">SEMUA CABANG</option>
-                                        @foreach ($cabang as $item)
-                                            <option value="{{ $item->CABANG }}"
-                                                {{ request('listCabang') == $item->CABANG ? 'selected' : '' }}>
-                                                {{ $item->CABANG }}
-                                            </option>
-                                        @endforeach
-                                    </select>
-                                    <button type="submit" class="btn btn-primary">
-                                        <i class="bi bi-search"></i> Cari
-                                    </button>
-                                    <a href="{{ route('tesbeton.index') }}" class="btn btn-secondary">
-                                        Reset
-                                    </a>
+                        <form method="GET" action="{{ route('tesbeton.index') }}">
+                            <div class="row">
+                                <div class="col-xl-4 col-md-12 col-sm-12 mt-2">
+                                    <div class="input-group shadow">
+                                        <input type="date" id="startDate" name="startDate" class="form-control"
+                                            value="{{ request('startDate') }}">
+                                        <select name="listCabang" id="listCabang" class="form-select">
+                                            <option value="SEMUA CABANG">SEMUA CABANG</option>
+                                            @foreach ($cabang as $item)
+                                                <option value="{{ $item->CABANG }}"
+                                                    {{ request('listCabang') == $item->CABANG ? 'selected' : '' }}>
+                                                    {{ $item->CABANG }}
+                                                </option>
+                                            @endforeach
+                                        </select>
+                                        <button type="submit" class="btn btn-primary">
+                                            <i class="bi bi-search"></i> Cari
+                                        </button>
+                                        <a href="{{ route('tesbeton.index') }}" class="btn btn-secondary">
+                                            Reset
+                                        </a>
+                                    </div>
                                 </div>
                             </div>
-                        </div>
-                    </form>
+                        </form>
                     </div>
 
 
@@ -89,10 +89,12 @@
                                         <td>{{ $loop->iteration }}</td>
                                         <td class="text-center">
                                             <p class="text-muted mb-0 font-size-12">
-                                                Jadwal : {{ \Carbon\Carbon::parse($ts->TANGGALJADWAL)->format('d M, Y') }}
+                                                Jadwal :
+                                                {{ \Carbon\Carbon::parse($ts->TANGGALJADWAL)->locale('id')->translatedFormat('d M, Y') }}
                                             </p>
                                             <p class="text-muted mb-0 font-size-12">
-                                                Tiket : {{ \Carbon\Carbon::parse($ts->TANGGALTIKET)->format('d M, Y') }}
+                                                Tiket :
+                                                {{ \Carbon\Carbon::parse($ts->TANGGALTIKET)->locale('id')->translatedFormat('d M, Y') }}
                                             </p>
                                         </td>
                                         <td>{{ $ts->KODEJADWAL }}</td>

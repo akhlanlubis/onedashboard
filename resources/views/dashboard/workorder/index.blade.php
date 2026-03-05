@@ -219,12 +219,12 @@
                                                 <div class="col">
                                                     <label class="fw-bold mb-1">Dari</label>
                                                     <input type="date" name="start_date" class="form-control"
-                                                        value="{{ old('start_date', $workorder->start_date) }}" required>
+                                                        value="{{ old('start_date', $workorder->start_date ?? '') }}" required>
                                                 </div>
                                                 <div class="col">
                                                     <label class="fw-bold mb-1">Sampai</label>
                                                     <input type="date" name="end_date" class="form-control"
-                                                        value="{{ old('end_date', $workorder->end_date) }}" required>
+                                                        value="{{ old('end_date', $workorder->end_date ?? '') }}" required>
                                                 </div>
                                             </div>
 

@@ -265,6 +265,7 @@ class DashboardController extends Controller
                 'JD.TTD_CHECKEDBY',
                 'JD.TTD_PREPAREDBY'
             )
+            ->whereNotNull('JD.STATUSREQUEST')
             ->where(function ($query) use ($nikLogin) {
                 $query->where(function ($q) use ($nikLogin) {
                     $q->where('JD.CHECKEDBY', $nikLogin)
@@ -1513,37 +1514,6 @@ class DashboardController extends Controller
     // Start Tes Beton
     public function indextesbeton(Request $request)
     {
-        // Query Data
-        // $tesbeton = DB::connection('firebird')
-        //     ->table('TIKET as TK')
-        //     ->join('JADWAL as JD', 'JD.KODEJADWAL', '=', 'TK.KODEJADWAL')
-        //     ->select(
-        //         'TK.KODEJADWAL',
-        //         'TK.PELANGGAN',
-        //         'TK.CABANG',
-        //         'TK.KELAS',
-        //         'TK.MUTUBETON1',
-        //         'TK.MUTUBETON2',
-        //         'TK.SLUMP',
-        //         'JD.TANGGAL as TANGGALJADWAL',
-        //         'TK.TANGGAL as TANGGALTIKET'
-        //     )
-        //     ->where(function ($query) {
-        //         $query->whereNotNull('JD.CHECKEDBY')
-        //             ->orWhereNotNull('JD.PREPAREDBY');
-        //     })
-        //     ->when($request->startDate, function ($query) use ($request) {
-        //         $query->where('TK.TANGGAL', $request->startDate);
-        //     })
-        //     ->when(
-        //         $request->listCabang && $request->listCabang !== 'SEMUA CABANG',
-        //         function ($query) use ($request) {
-        //             $query->where('TK.CABANG', $request->listCabang);
-        //         }
-        //     )
-        //     ->distinct()
-        //     ->get();
-
         $nikLogin = auth()->user()->nik;
         $tesbeton = DB::connection('firebird')
             ->table('TIKET as TK')
@@ -1559,6 +1529,7 @@ class DashboardController extends Controller
                 'JD.TANGGAL as TANGGALJADWAL',
                 'TK.TANGGAL as TANGGALTIKET'
             )
+            ->where('JD.STATUSREQUEST', 1)
             ->where(function ($query) {
                 $query->whereNotNull('JD.CHECKEDBY')
                     ->orWhereNotNull('JD.PREPAREDBY');
@@ -1572,7 +1543,6 @@ class DashboardController extends Controller
                     $query->where('TK.CABANG', $request->listCabang);
                 }
             )
-
             // Filter Login
             ->when(
                 !$request->startDate &&
@@ -1632,7 +1602,6 @@ class DashboardController extends Controller
                 'JD.MUTUBETON',
                 'JD.MUTUBETON1',
                 'JD.MUTUBETON2',
-                // 'TB.SLUMP',
                 'JD.SLUMP',
                 'TB.KN',
                 'TB.KG',
@@ -1645,6 +1614,7 @@ class DashboardController extends Controller
                 'JD.PREPAREDBY',
                 'JD.TTD_CHECKEDBY',
                 'JD.TTD_PREPAREDBY',
+                'JD.TANGGAL_ACC'
             )
             ->orderBy('TB.UMUR')
             ->orderBy('TB.BATCH')
@@ -1653,7 +1623,6 @@ class DashboardController extends Controller
             ->get();
 
         $beton = $masterTes->first();
-
         if (!$beton) {
             abort(404);
         }
@@ -1664,7 +1633,6 @@ class DashboardController extends Controller
             ->where('KODEJADWAL', $KODEJADWAL)
             ->select('JENISTEST')
             ->get();
-
         $jenis = $jenis->first();
 
         // Nama User
@@ -1755,10 +1723,6 @@ class DashboardController extends Controller
             ->orderBy('JD.TANGGAL')
             ->get();
 
-        // Format Tanggal
-        Carbon::setLocale('id');
-        $tanggal = Carbon::now()->translatedFormat('d F Y');
-
         return view('dashboard.tesbeton.detail', [
             'beton'           => $beton,
             'jenis'           => $jenis,
@@ -1767,39 +1731,30 @@ class DashboardController extends Controller
             'detailTes28'     => $detailTes28,
             'namaCheckedBy'   => $namaCheckedBy,
             'namaPreparedBy'  => $namaPreparedBy,
-            'tanggal'         => $tanggal,
         ]);
     }
-
 
     public function concrete_approval(Request $request, $KODEJADWAL)
     {
         $KODEJADWAL = decrypt($KODEJADWAL);
-
         $request->validate([
             'field' => 'required|string|in:TTD_CHECKEDBY,TTD_PREPAREDBY',
         ]);
 
-        // Ambil Data Tabek Jadwal pada Firebird
         $jadwal = DB::connection('firebird')
             ->table('JADWAL')
             ->where('KODEJADWAL', $KODEJADWAL)
             ->get();
-
         $jadwal = $jadwal->first();
-
         if (!$jadwal) {
             abort(404);
         }
 
         $nikLogin = auth()->user()->nik;
         $field = $request->field;
-
-        // Validasi Hak Akses
         if ($field === 'TTD_CHECKEDBY' && $nikLogin !== $jadwal->CHECKEDBY) {
             abort(403, 'Anda tidak berhak melakukan approve sebagai Checked By.');
         }
-
         if ($field === 'TTD_PREPAREDBY' && $nikLogin !== $jadwal->PREPAREDBY) {
             abort(403, 'Anda tidak berhak melakukan approve sebagai Prepared By.');
         }
@@ -1823,9 +1778,7 @@ class DashboardController extends Controller
                 'TB.SLUMP'
             )
             ->get();
-
         $data = $data->first();
-
         if (!$data) {
             abort(404, 'Data tidak ditemukan');
         }
@@ -1833,21 +1786,15 @@ class DashboardController extends Controller
         // Ambil Nama Approver
         $namaCheckedBy  = User::where('nik', $data->CHECKEDBY)->first();
         $namaPreparedBy = User::where('nik', $data->PREPAREDBY)->first();
-
         $approverName = $field === 'TTD_CHECKEDBY'
             ? ($namaCheckedBy->name ?? '-')
             : ($namaPreparedBy->name ?? '-');
 
         // Format Mutu Beton
-        $mutuBeton = trim(
-            "{$data->MUTUBETON} {$data->MUTUBETON1} {$data->MUTUBETON2}"
-        );
-
+        $mutuBeton = trim("{$data->MUTUBETON} {$data->MUTUBETON1} {$data->MUTUBETON2}");
         $slump = intval($data->SLUMP);
-
         $mutuAngka = intval(substr($data->MUTUBETON, 2));
         $nilaiFc   = ($mutuAngka * 0.83) / 10.197;
-
         if ($data->JENISTEST === 'Silinder') {
             $mutuBeton .= " SLUMP {$slump} (fc " . number_format($nilaiFc, 2) . ")";
             $jenisTes  = "{$data->JENISTEST} (Luas Bidang Tekan : 176,625 cm2)";
@@ -1858,26 +1805,60 @@ class DashboardController extends Controller
 
         // Generate QR Content
         $qrContent =
-            "Tanggal Cor : {$data->TANGGAL}\n" .
             "Nama Pelanggan : {$data->NAMAPELANGGAN}\n" .
             "Mutu Beton : {$mutuBeton}\n" .
             "Jenis Tes : {$jenisTes}\n" .
             "Approver : {$approverName}\n" .
-            "Tanggal ACC : " . now()->format('Y-m-d') . "\n" .
-            "Tanggal Test : {$data->TANGGALTEST}";
+            "Tanggal Cor : " . date('d-m-Y', strtotime($data->TANGGAL)) . "\n" .
+            "Tanggal ACC : " . now()->format('d-m-Y');
 
-        $qrUrl = 'https://api.qrserver.com/v1/create-qr-code/?size=300x300&data='
-            . urlencode($qrContent);
+        $qrUrl = 'https://api.qrserver.com/v1/create-qr-code/?size=300x300&data='. urlencode($qrContent);
 
         // Update Database
         DB::connection('firebird')
             ->table('JADWAL')
             ->where('KODEJADWAL', $KODEJADWAL)
             ->update([
-                $field => $qrUrl
+                $field => $qrUrl,
+                'TANGGAL_ACC' => now()->format('Y-m-d H:i:s')
             ]);
 
         return back()->with('success', 'Approval berhasil disimpan');
+    }
+
+    public function cancel_approval(Request $request, $KODEJADWAL)
+    {
+        $KODEJADWAL = decrypt($KODEJADWAL);
+        $request->validate([
+            'field' => 'required|string|in:TTD_CHECKEDBY,TTD_PREPAREDBY',
+        ]);
+
+        $jadwal = DB::connection('firebird')
+            ->table('JADWAL')
+            ->where('KODEJADWAL', $KODEJADWAL)
+            ->get();
+        $jadwal = $jadwal->first();
+        if (!$jadwal) {
+            abort(404);
+        }
+
+        $nikLogin = auth()->user()->nik;
+        $field = $request->field;
+        if ($field === 'TTD_CHECKEDBY' && $nikLogin !== $jadwal->CHECKEDBY) {
+            abort(403, 'Anda tidak berhak membatalkan approve Checked By.');
+        }
+        if ($field === 'TTD_PREPAREDBY' && $nikLogin !== $jadwal->PREPAREDBY) {
+            abort(403, 'Anda tidak berhak membatalkan approve Prepared By.');
+        }
+
+        DB::connection('firebird')
+            ->table('JADWAL')
+            ->where('KODEJADWAL', $KODEJADWAL)
+            ->update([
+                $field => null
+            ]);
+
+        return back()->with('cancel', 'Approval berhasil dibatalkan');
     }
     // End Tes Beton    
 

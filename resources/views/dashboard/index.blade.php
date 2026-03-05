@@ -451,7 +451,8 @@
                         <div class="card-header d-flex justify-content-between align-items-center">
                             <h5 class="card-title mb-0">Test Beton</h5>
                             <a href="{{ route('tesbeton.index') }}"
-                                class="link link-primary fs-13 text-muted text-decoration-underline">See All<i class="bi bi-arrow-right ms-1"></i></a>
+                                class="link link-primary fs-13 text-muted text-decoration-underline">See All<i
+                                    class="bi bi-arrow-right ms-1"></i></a>
                         </div>
                         <div class="card-body">
                             <div class="table-box table-responsive">
@@ -483,7 +484,7 @@
                                             @endphp
                                             <tr class="text-center">
                                                 <td>{{ $loop->iteration }}</td>
-                                                <td class="text-center">
+                                                {{-- <td class="text-center">
                                                     <p class="text-muted mb-0 font-size-12">
                                                         Jadwal :
                                                         {{ \Carbon\Carbon::parse($ts->TANGGALJADWAL)->format('d M, Y') }}
@@ -491,6 +492,16 @@
                                                     <p class="text-muted mb-0 font-size-12">
                                                         Tiket :
                                                         {{ \Carbon\Carbon::parse($ts->TANGGALTIKET)->format('d M, Y') }}
+                                                    </p>
+                                                </td> --}}
+                                                <td class="text-center">
+                                                    <p class="text-muted mb-0 font-size-12">
+                                                        Jadwal :
+                                                        {{ \Carbon\Carbon::parse($ts->TANGGALJADWAL)->locale('id')->translatedFormat('d M, Y') }}
+                                                    </p>
+                                                    <p class="text-muted mb-0 font-size-12">
+                                                        Tiket :
+                                                        {{ \Carbon\Carbon::parse($ts->TANGGALTIKET)->locale('id')->translatedFormat('d M, Y') }}
                                                     </p>
                                                 </td>
                                                 <td>{{ $ts->KODEJADWAL }}</td>

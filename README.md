@@ -1711,6 +1711,19 @@ Detail -> 116-123
             'charset'  => 'UTF8',
         ],
 
+
+## Env
+Lokasi code:
+
+        one_dashboard\.env
+
+Detail -> Line 31-34
+
+        FIREBIRD_HOST=10.10.1.146
+        FIREBIRD_DATABASE=D:/didiriwanda/database/04012026/FARIKA2020.TCS
+        FIREBIRD_USERNAME=SYSDBA
+        FIREBIRD_PASSWORD=mixer_center
+
 ======================================================================================================================================================
 
 # Tes Beton (CI->Laravel)
@@ -1804,8 +1817,13 @@ Detail -> Line 448-522
             </div>
         </div>
 
-## Controller
-1. Untuk Dashboard -> Line 284-279 -> tepatnya di dalam public function index
+## Controller -> DashboardController.php
+1. Untuk Dashboard -> Line 284-280 -> tepatnya di dalam public function index
+
+        public function index(Request $request)
+        {
+
+        // code lain
 
         // Card Tes Beton
         $nikLogin = auth()->user()->nik;
@@ -1827,6 +1845,7 @@ Detail -> Line 448-522
                 'JD.TTD_CHECKEDBY',
                 'JD.TTD_PREPAREDBY'
             )
+            ->whereNotNull('JD.STATUSREQUEST')
             ->where(function ($query) use ($nikLogin) {
                 $query->where(function ($q) use ($nikLogin) {
                     $q->where('JD.CHECKEDBY', $nikLogin)
@@ -1840,11 +1859,19 @@ Detail -> Line 448-522
             ->distinct()
             ->get();
 
-2. Menampilkan halaman Tes Beton (Line 1514-1559)
+        return view('dashboard.index', [
+            'tesbeton' => $tesbeton,
+
+            // code lain
+
+            ]);
+        }
+
+2. Menampilkan halaman Tes Beton (Line 1515-1578)
 
         public function indextesbeton(Request $request)
         {
-            // Query Data
+            $nikLogin = auth()->user()->nik;
             $tesbeton = DB::connection('firebird')
                 ->table('TIKET as TK')
                 ->join('JADWAL as JD', 'JD.KODEJADWAL', '=', 'TK.KODEJADWAL')
@@ -1859,6 +1886,7 @@ Detail -> Line 448-522
                     'JD.TANGGAL as TANGGALJADWAL',
                     'TK.TANGGAL as TANGGALTIKET'
                 )
+                ->where('JD.STATUSREQUEST', 1)
                 ->where(function ($query) {
                     $query->whereNotNull('JD.CHECKEDBY')
                         ->orWhereNotNull('JD.PREPAREDBY');
@@ -1870,6 +1898,23 @@ Detail -> Line 448-522
                     $request->listCabang && $request->listCabang !== 'SEMUA CABANG',
                     function ($query) use ($request) {
                         $query->where('TK.CABANG', $request->listCabang);
+                    }
+                )
+                // Filter Login
+                ->when(
+                    !$request->startDate &&
+                        (!$request->listCabang || $request->listCabang === 'SEMUA CABANG'),
+                    function ($query) use ($nikLogin) {
+                        $query->where(function ($q) use ($nikLogin) {
+                            $q->where(function ($sub) use ($nikLogin) {
+                                $sub->where('JD.CHECKEDBY', $nikLogin)
+                                    ->whereNull('JD.TTD_CHECKEDBY');
+                            })
+                                ->orWhere(function ($sub) use ($nikLogin) {
+                                    $sub->where('JD.PREPAREDBY', $nikLogin)
+                                        ->whereNull('JD.TTD_PREPAREDBY');
+                                });
+                        });
                     }
                 )
                 ->distinct()
@@ -1889,7 +1934,7 @@ Detail -> Line 448-522
             ]);
         }
 
-3. Menampilkan Halaman Detail Tes Beton (Line 1561-1722)
+3. Menampilkan Halaman Detail Tes Beton (Line 1580-1738)
 
         public function detailtesbeton($KODEJADWAL)
         {
@@ -1916,7 +1961,7 @@ Detail -> Line 448-522
                     'JD.MUTUBETON',
                     'JD.MUTUBETON1',
                     'JD.MUTUBETON2',
-                    'TB.SLUMP',
+                    'JD.SLUMP',
                     'TB.KN',
                     'TB.KG',
                     'TB.PREDIKSI',
@@ -1928,6 +1973,7 @@ Detail -> Line 448-522
                     'JD.PREPAREDBY',
                     'JD.TTD_CHECKEDBY',
                     'JD.TTD_PREPAREDBY',
+                    'JD.TANGGAL_ACC'
                 )
                 ->orderBy('TB.UMUR')
                 ->orderBy('TB.BATCH')
@@ -1936,7 +1982,6 @@ Detail -> Line 448-522
                 ->get();
 
             $beton = $masterTes->first();
-
             if (!$beton) {
                 abort(404);
             }
@@ -1947,7 +1992,6 @@ Detail -> Line 448-522
                 ->where('KODEJADWAL', $KODEJADWAL)
                 ->select('JENISTEST')
                 ->get();
-
             $jenis = $jenis->first();
 
             // Nama User
@@ -2038,10 +2082,6 @@ Detail -> Line 448-522
                 ->orderBy('JD.TANGGAL')
                 ->get();
 
-            // Format Tanggal
-            Carbon::setLocale('id');
-            $tanggal = Carbon::now()->translatedFormat('d F Y');
-
             return view('dashboard.tesbeton.detail', [
                 'beton'           => $beton,
                 'jenis'           => $jenis,
@@ -2050,40 +2090,32 @@ Detail -> Line 448-522
                 'detailTes28'     => $detailTes28,
                 'namaCheckedBy'   => $namaCheckedBy,
                 'namaPreparedBy'  => $namaPreparedBy,
-                'tanggal'         => $tanggal,
             ]);
         }
 
-4. Untuk melakukan approve dan menggenerate QR (Line 1725-1831)
+4. Untuk melakukan approve dan menggenerate QR (Line 1737-1827)
 
         public function concrete_approval(Request $request, $KODEJADWAL)
         {
             $KODEJADWAL = decrypt($KODEJADWAL);
-
             $request->validate([
                 'field' => 'required|string|in:TTD_CHECKEDBY,TTD_PREPAREDBY',
             ]);
 
-            // Ambil Data Tabek Jadwal pada Firebird
             $jadwal = DB::connection('firebird')
                 ->table('JADWAL')
                 ->where('KODEJADWAL', $KODEJADWAL)
                 ->get();
-
             $jadwal = $jadwal->first();
-
             if (!$jadwal) {
                 abort(404);
             }
 
             $nikLogin = auth()->user()->nik;
             $field = $request->field;
-
-            // Validasi Hak Akses
             if ($field === 'TTD_CHECKEDBY' && $nikLogin !== $jadwal->CHECKEDBY) {
                 abort(403, 'Anda tidak berhak melakukan approve sebagai Checked By.');
             }
-
             if ($field === 'TTD_PREPAREDBY' && $nikLogin !== $jadwal->PREPAREDBY) {
                 abort(403, 'Anda tidak berhak melakukan approve sebagai Prepared By.');
             }
@@ -2107,9 +2139,7 @@ Detail -> Line 448-522
                     'TB.SLUMP'
                 )
                 ->get();
-
             $data = $data->first();
-
             if (!$data) {
                 abort(404, 'Data tidak ditemukan');
             }
@@ -2117,21 +2147,15 @@ Detail -> Line 448-522
             // Ambil Nama Approver
             $namaCheckedBy  = User::where('nik', $data->CHECKEDBY)->first();
             $namaPreparedBy = User::where('nik', $data->PREPAREDBY)->first();
-
             $approverName = $field === 'TTD_CHECKEDBY'
                 ? ($namaCheckedBy->name ?? '-')
                 : ($namaPreparedBy->name ?? '-');
 
             // Format Mutu Beton
-            $mutuBeton = trim(
-                "{$data->MUTUBETON} {$data->MUTUBETON1} {$data->MUTUBETON2}"
-            );
-
+            $mutuBeton = trim("{$data->MUTUBETON} {$data->MUTUBETON1} {$data->MUTUBETON2}");
             $slump = intval($data->SLUMP);
-
             $mutuAngka = intval(substr($data->MUTUBETON, 2));
             $nilaiFc   = ($mutuAngka * 0.83) / 10.197;
-
             if ($data->JENISTEST === 'Silinder') {
                 $mutuBeton .= " SLUMP {$slump} (fc " . number_format($nilaiFc, 2) . ")";
                 $jenisTes  = "{$data->JENISTEST} (Luas Bidang Tekan : 176,625 cm2)";
@@ -2142,26 +2166,62 @@ Detail -> Line 448-522
 
             // Generate QR Content
             $qrContent =
-                "Tanggal Cor : {$data->TANGGAL}\n" .
                 "Nama Pelanggan : {$data->NAMAPELANGGAN}\n" .
                 "Mutu Beton : {$mutuBeton}\n" .
                 "Jenis Tes : {$jenisTes}\n" .
                 "Approver : {$approverName}\n" .
-                "Tanggal ACC : " . now()->format('Y-m-d') . "\n" .
-                "Tanggal Test : {$data->TANGGALTEST}";
+                "Tanggal Cor : " . date('d-m-Y', strtotime($data->TANGGAL)) . "\n" .
+                "Tanggal ACC : " . now()->format('d-m-Y');
 
-            $qrUrl = 'https://api.qrserver.com/v1/create-qr-code/?size=300x300&data='
-                . urlencode($qrContent);
+            $qrUrl = 'https://api.qrserver.com/v1/create-qr-code/?size=300x300&data='. urlencode($qrContent);
 
             // Update Database
             DB::connection('firebird')
                 ->table('JADWAL')
                 ->where('KODEJADWAL', $KODEJADWAL)
                 ->update([
-                    $field => $qrUrl
+                    $field => $qrUrl,
+                    'TANGGAL_ACC' => now()->format('Y-m-d H:i:s')
                 ]);
 
             return back()->with('success', 'Approval berhasil disimpan');
+        }
+
+5. Untuk melakukan cancel approvel
+
+        public function cancel_approval(Request $request, $KODEJADWAL)
+        {
+            $KODEJADWAL = decrypt($KODEJADWAL);
+            $request->validate([
+                'field' => 'required|string|in:TTD_CHECKEDBY,TTD_PREPAREDBY',
+            ]);
+
+            $jadwal = DB::connection('firebird')
+                ->table('JADWAL')
+                ->where('KODEJADWAL', $KODEJADWAL)
+                ->get();
+            $jadwal = $jadwal->first();
+            if (!$jadwal) {
+                abort(404);
+            }
+
+            $nikLogin = auth()->user()->nik;
+            $field = $request->field;
+            if ($field === 'TTD_CHECKEDBY' && $nikLogin !== $jadwal->CHECKEDBY) {
+                abort(403, 'Anda tidak berhak membatalkan approve Checked By.');
+            }
+            if ($field === 'TTD_PREPAREDBY' && $nikLogin !== $jadwal->PREPAREDBY) {
+                abort(403, 'Anda tidak berhak membatalkan approve Prepared By.');
+            }
+
+            DB::connection('firebird')
+                ->table('JADWAL')
+                ->where('KODEJADWAL', $KODEJADWAL)
+                ->update([
+                    $field => null
+                ]);
+
+            return back()->with('cancel', 'Approval berhasil dibatalkan');
         }
 
 ## Route -> web.php
@@ -2176,24 +2236,44 @@ Tambahkan route berikut. (Line 226-228)
         Route::get('/tesbeton/detail/{KODEJADWAL}', [DashboardController::class, 'detailtesbeton'])->name('tesbeton.detail');
 
 3. Melakukan Approve dan generate QR
+
         Route::post('/concrete-approval/{KODEJADWAL}',[DashboardController::class, 'concrete_approval'])->name('concrete.approval');
+
+4. Melakukan Cancel Approvel
+
+        Route::post('/tesbeton/{KODEJADWAL}/cancel-approval', [DashboardController::class, 'cancel_approval'])->name('cancel.approval');
 
 ## Tambahan Code JS / Sweet Alert
 Lokasi code:
 
         public\assets\js\ui\sweetalert.init.js
 
-Detail -> line 16-41
+Detail -> line 16-66
 
         $(document).on('click', '[data-alert="approveConfirm"]', function () {
             let button = this;
-
             Swal.fire({
                 title: "Are you sure?",
                 text: "You won't be able to revert this!",
                 icon: "warning",
                 showCancelButton: true,
                 confirmButtonText: "Approve",
+                ...commonAlertOptions
+            }).then((result) => {
+                if (result.isConfirmed) {
+                    button.closest("form").submit();
+                }
+            });
+        });
+
+        $(document).on('click', '[data-alert="approveCancel"]', function () {
+            let button = this;
+            Swal.fire({
+                title: "Are you sure?",
+                text: "You won't be able to revert this!",
+                icon: "warning",
+                showCancelButton: true,
+                confirmButtonText: "Yes",
                 ...commonAlertOptions
             }).then((result) => {
                 if (result.isConfirmed) {
@@ -2211,5 +2291,619 @@ Detail -> line 16-41
                 timer: 1500,
             });
         }
+
+        function SuccessCancelAlert() {
+            Swal.fire({
+                position: "center",
+                icon: "success",
+                title: "You have cancelled",
+                showConfirmButton: false,
+                timer: 1500,
+            });
+        }
+
+
+## Pada CI -> Marketing
+
+1. File PHP
+Lokasi code
+
+        farika_gps\application\views\marketing\test_beton.php
+
+Detail code yg di tambah (line 309-342):
+
+        // Button Request
+        pageBody.on('click', '.doRequest', function(e){
+            e.preventDefault();
+            const dataId = $(this).data('id');
+            if (!confirm('Apakah Anda yakin ingin melakukan request ini?')) {
+                return;
+            }
+            $.ajax({
+                url: '<?= base_url('marketing/button_request') ?>',
+                type: 'POST',
+                data: { dataId: dataId },
+                dataType: 'json',
+                success: function(res){
+                    if(res.status){
+                        location.reload();
+                    } else {
+                        alert(res.message);
+                    }
+                },
+                error: function(){
+                    alert('Terjadi kesalahan');
+                }
+            });
+        });
+
+2. Controller
+Lokasi code
+
+        farika_gps\application\controllers\Marketing.php
+
+Detail code yg ditambah (line 10472-10528)-> tepatnya pada public function list_testbeton()
+
+        // Button Request
+        $btnReq = '';
+        $masterTes1   = $this->farika->get_where('TESTBETON', ['KODEJADWAL' => $row->KODEJADWAL]);
+        $masterJadwal = $this->farika->get_where('JADWAL', ['KODEJADWAL' => $row->KODEJADWAL]);
+        if ($masterTes1->num_rows() > 0) {
+            $jadwal = $masterJadwal->row();
+            $statusRequest = $jadwal->STATUSREQUEST ?? null;
+            $ttdCheckedBy  = $jadwal->TTD_CHECKEDBY ?? null;
+            $ttdPreparedBy = $jadwal->TTD_PREPAREDBY ?? null;
+            $CheckedBy  = $jadwal->CHECKEDBY ?? null;
+            $PreparedBy = $jadwal->PREPAREDBY ?? null;
+            if (empty($CheckedBy) || empty($PreparedBy)) {
+                $btnReq = '
+                <td class="text-center">
+                    <button class="btn btn-light btn-sm" disabled>
+                        <i class="bx bx-file me-1"></i> BELUM ADA DATA
+                    </button>
+                </td>';
+            }
+            elseif (
+                $statusRequest == 1 &&
+                !empty($ttdCheckedBy) &&
+                !empty($ttdPreparedBy)
+            ) {
+                $btnReq = '
+                <td class="text-center">
+                    <button class="btn btn-success btn-sm" disabled>
+                        <i class="bx bx-check me-1"></i> SUDAH ACC
+                    </button>
+                </td>';
+            }
+            elseif (!is_null($statusRequest)) {
+                $btnReq = '
+                <td class="text-center">
+                    <button class="btn btn-warning btn-sm" disabled>
+                        <i class="bx bx-time me-1"></i> MENUNGGU ACC
+                    </button>
+                </td>';
+            }
+            else {
+                $btnReq = '
+                <td class="text-center">
+                    <button data-id="' . $row->KODEJADWAL . '" 
+                        type="button" 
+                        class="btn btn-primary btn-sm doRequest">
+                        <i class="bx bx-file me-1"></i> REQUEST
+                    </button>
+                </td>';
+            }
+        } else {
+            $btnReq = '
+            <td class="text-center">
+                <button class="btn btn-light btn-sm" disabled>
+                    <i class="bx bx-file me-1"></i> BELUM ADA DATA
+                </button>
+            </td>';
+        }
+
+======================================================================================================================================================
+
+# Middlewere
+
+1. Membuat Middlewere
+
+        php artisan make:Middleware RoleModdlewere
+
+2. Code pada RoleModdlewere
+Lokasi code:
+
+        one_dashboard\app\Http\Middleware\RoleMiddleware.php
+
+Code lengkap:
+
+        class RoleMiddleware
+        {
+            public function handle(Request $request, Closure $next): Response
+            {
+                if (!Auth::check()) {
+                    abort(403);
+                }
+
+                $user = Auth::user();
+                $positionName = $user->employee?->position?->name;
+
+                $allowed =
+                    $user->role_id === 1 ||
+                    $user->role_id === 6 ||
+                    (
+                        in_array($user->role_id, [3, 4]) &&
+                        Str::contains($positionName, 'HRD')
+                    );
+
+                if (!$allowed) {
+                    abort(403);
+                }
+
+                return $next($request);
+            }
+        }
+
+3. Daftar middlewere
+Lokasi code
+
+        one_dashboard\bootstrap\app.php
+
+Detail code:
+
+        return Application::configure(basePath: dirname(__DIR__))
+            ->withRouting(
+                web: __DIR__ . '/../routes/web.php',
+                api: __DIR__ . '/../routes/api.php',
+                commands: __DIR__ . '/../routes/console.php',
+                health: '/up',
+            )
+            ->withMiddleware(function (Middleware $middleware): void {
+                $middleware->append(HandleCors::class);
+
+                $middleware->alias([
+                    'auth:sanctum' => EnsureFrontendRequestsAreStateful::class,
+                    'jwt.verify' => Authenticate::class,
+                    'auth' => \App\Http\Middleware\Authenticate::class,
+                    'roleHRD' => RoleMiddleware::class,                                             //code yg di tambah
+                ]);
+            })
+            ->withExceptions(function (Exceptions $exceptions): void {
+                //
+            })->create();
+
+4. Penerapan pada web.php
+
+        // untuk banyak route
+        Route::middleware('roleHRD')->group(function () {
+            // Route  
+        });
+
+        // untuk satu route, contoh:
+        Route::resource('employee_management', EmployeeManagementController::class)->middleware('roleHRD');
+
+======================================================================================================================================================
+
+
+# API FONNTE (Login dengan OTP) -> Marketing -> CI3
+
+## file PHP
+Lokasi Code:
+
+        farika_gps\application\views\auth\login.php
+
+Code yg di ubah/ditambah:
+1. Otp Box (Line 137-149)
+
+        <form id="otpForm">
+            <div class="d-flex justify-content-center gap-3">
+                <?php for ($i = 1; $i <= 4; $i++): ?>
+                    <input type="tel"
+                        class="form-control form-control-lg text-center two-step otp-input"
+                        maxlength="1"
+                        id="digit<?= $i ?>"
+                        onkeyup="moveToNext(this, <?= $i + 1 ?>)">
+                <?php endfor; ?>
+            </div>
+            <span id="otpErr" class="text-danger d-block text-center mt-2"></span>
+            <input type="hidden" id="user_id" name="user_id">
+        </form>
+
+2. Script (Line 430-543)
+
+        btnReqOTP.on('click', function(e) {
+            e.preventDefault();
+            let personCode = $('#akunUser').val();
+            let phoneNo = $('#phoneUser').val();
+            if (phoneNo === '') {
+                $('#phoneErr').text('Please insert your phone number');
+                return;
+            }
+            $('#phoneErr').text('');
+            $.ajax({
+                url: '<?= base_url('auth/otp_req') ?>',
+                method: 'POST',
+                data: {
+                    phoneNo: phoneNo,
+                    personCode: personCode
+                },
+                dataType: 'JSON',
+                beforeSend: function() {
+                    $('#btnReqOTP').prepend(iconLoad);
+                    $('#btnReqOTP').attr('disabled', true);
+                },
+            }).done(function(res) {
+                $('#btnReqOTP').empty().text('Masuk').removeAttr('disabled');
+                if (res.error) {
+                    $('#akunUserErr').text(res.message);
+                    return;
+                }
+                if (res.success) {
+                    if (res.skip_otp) {
+                        window.location.href = res.redirect;
+                        return;
+                    }
+                    $('#user_id').val(res.user_id);
+                    pageLogin.hide();
+                    pageChoose.hide();
+                    pageOTP.show();
+                }
+            });
+        });
+
+        btnConfirm.on('click', function(e) {
+            e.preventDefault();
+            let otp = '';
+            for (let i = 1; i <= 4; i++) {
+                otp += $('#digit' + i).val();
+            }
+            if (otp.length !== 4) {
+                $('#otpErr').text('OTP harus 4 digit');
+                return;
+            }
+            $('#otpErr').text('');
+            $.ajax({
+                url: '<?= base_url('auth/verify_otp') ?>',
+                method: 'POST',
+                data: {
+                    user_id: $('#user_id').val(),
+                    otp: otp
+                },
+                dataType: 'JSON',
+                beforeSend: function() {
+                    $('#btnConfirm').prepend(iconLoad);
+                    $('#btnConfirm').attr('disabled', true);
+                },
+            }).done(function(res) {
+                $('#btnConfirm').empty().text('Confirm').removeAttr('disabled');
+                if (res.error) {
+                    $('#otpErr').text(res.message);
+                    $('.otp-input').val('');
+                    $('#digit1').focus();
+                    return;
+                }
+                if (res.success) {
+                    $('#otpForm')[0].reset();
+                    location.href = res.redirect;
+                    $('#btnConfirm').empty();
+                    $('#btnConfirm').removeAttr('disabled');
+                    $('#btnConfirm').text('Confirm');
+                }
+            });
+        });
+        const totalDigits = 4;
+
+        // Auto focus ke digit pertama saat OTP muncul
+        $('#digit1').focus();
+
+        // Hanya angka + auto pindah
+        $(document).on('input', '.otp-input', function(e) {
+            this.value = this.value.replace(/[^0-9]/g, '');
+            let id = parseInt(this.id.replace('digit', ''));
+            if (this.value.length === 1 && id < totalDigits) {
+                $('#digit' + (id + 1)).focus();
+            }
+        });
+
+        // Backspace kembali
+        $(document).on('keydown', '.otp-input', function(e) {
+            let id = parseInt(this.id.replace('digit', ''));
+            if (e.key === "Backspace" && this.value === '' && id > 1) {
+                $('#digit' + (id - 1)).focus();
+            }
+        });
+
+        // Support paste 4 digit langsung isi semua
+        $(document).on('paste', '.otp-input', function(e) {
+            let pasteData = e.originalEvent.clipboardData.getData('text');
+            pasteData = pasteData.replace(/[^0-9]/g, '');
+            if (pasteData.length === totalDigits) {
+                for (let i = 0; i < totalDigits; i++) {
+                    $('#digit' + (i + 1)).val(pasteData[i]);
+                }
+                $('#digit' + totalDigits).focus();
+            }
+            e.preventDefault();
+        });
+
+## Controller
+Lokasi code:
+
+        farika_gps\application\controllers\Auth.php
+
+Code yang diubah/ditambah:
+
+1. otp_req (Line 745-856)
+
+        public function otp_req()
+        {
+            if ($this->input->is_ajax_request()) {
+                $this->load->helper('string');
+                $personCode = $this->input->post('personCode');
+                $phoneNo = $this->input->post('phoneNo');
+                if (
+                    $phoneNo == "082283893575" ||
+                    $phoneNo == "08117534578" 
+                    // ||$phoneNo == "6285668733336"
+                ) {
+                    $qUser = $this->db->get_where('users', ['personcode' => $personCode]);
+                    if ($qUser->num_rows() > 0) {
+                        $userData = $qUser->row();
+                        if ($userData->is_active == 1) {
+                            $data = array(
+                                'personcode' => $userData->personcode,
+                                'username' => $userData->username,
+                                'person_address' => $userData->person_address,
+                                'company' => $userData->company,
+                                'job_title' => $userData->job_title,
+                                'person_number' => $userData->person_number,
+                                'valid_date' => date('d-m-Y', strtotime($userData->valid_date)),
+                                'note' => $userData->note,
+                                'ticketing_order' => $userData->ticketing_order,
+                                'compressive_test' => $userData->compressive_test,
+                                'accounts_receivable' => $userData->accounts_receivable,
+                                'phone' => $userData->phone,
+                                'email'     => $userData->email,
+                                'role_id'   => $userData->role_id,
+                                'images' => $userData->images
+                            );
+                            $this->session->set_userdata($data);
+                            if ($userData->role_id == 1) {
+                                $redirect = base_url('admin');
+                            } elseif ($userData->role_id == 2) {
+                                $redirect = base_url('user');
+                            } elseif ($userData->role_id == 4) {
+                                $redirect = base_url('marketing');
+                            } elseif ($userData->role_id == 5) {
+                                $redirect = base_url('direktur');
+                            } elseif ($userData->role_id == 6) {
+                                $redirect = base_url('survey');
+                            } elseif ($userData->role_id == 7) {
+                                $redirect = base_url('kaqc');
+                            } elseif ($userData->role_id == 9) {
+                                $redirect = base_url('accounting');
+                            }
+                            echo json_encode([
+                                'success' => true,
+                                'skip_otp' => true,
+                                'redirect' => $redirect
+                            ]);
+                            return;
+                        }
+                    }
+                } else {
+                    $phoneData = $this->db->get_where('users', [
+                        'phone' => $phoneNo,
+                        'personcode' => $personCode
+                    ]);
+                    if ($phoneData->num_rows() > 0) {
+                        $user = $phoneData->row();
+                        $userId = $user->user_id;
+                        $generateToken = mt_rand(1000, 9999); // 4 digit OTP
+                        $otpExpired = $this->config->item('otp_expired_minutes');
+                        $now = new DateTime();
+                        $now->modify("+{$otpExpired} minutes");
+                        $expiredAt = $now->format('Y-m-d H:i:s');
+                        if ($this->send_message_gateway($phoneNo, $generateToken) == TRUE) {
+                            $cek = $this->db->get_where('user_login_logs', [
+                                'user_id' => $userId
+                            ]);
+                            if ($cek->num_rows() > 0) {
+                                $this->db->where('user_id', $userId);
+                                $this->db->update('user_login_logs', [
+                                    'token' => password_hash($generateToken, PASSWORD_DEFAULT),
+                                    'expired_at' => $expiredAt,
+                                    'created_at' => date('Y-m-d H:i:s')
+                                ]);
+                            } else {
+                                $this->db->insert('user_login_logs', [
+                                    'user_id' => $userId,
+                                    'token' => password_hash($generateToken, PASSWORD_DEFAULT),
+                                    'expired_at' => $expiredAt,
+                                    'created_at' => date('Y-m-d H:i:s')
+                                ]);
+                            }
+                            $output = array(
+                                'success' => true,
+                                'message' => 'Successfully request an OTP number',
+                                'user_id' => $userId
+                            );
+                        } else {
+                            $output = array(
+                                'error' => true,
+                                'message' => 'Failed to send OTP via WhatsApp'
+                            );
+                        }
+                    } else {
+                        $output = array(
+                            'error' => true,
+                            'message' => 'Your phone number is not registered'
+                        );
+                    }
+                }
+                echo json_encode($output);
+            } else {
+                echo 'No direct script access allowed';
+                exit();
+            }
+        }
+
+2. send_message_gateway (Line 1173-1200)
+
+        private function send_message_gateway($phone, $otp)
+        {
+            $token = $this->config->item('fonnte_token');
+            $otpExpired = $this->config->item('otp_expired_minutes');
+            $message = "PT. FARIKA RIAU PERKASA\nGunakan OTP ini untuk Login\nKode OTP Anda Adalah: $otp\nNode: Kode ini hanya berlaku selama $otpExpired menit.";
+            $curl = curl_init();
+            curl_setopt_array($curl, array(
+                CURLOPT_URL => "https://api.fonnte.com/send",
+                CURLOPT_RETURNTRANSFER => true,
+                CURLOPT_POST => true,
+                CURLOPT_HTTPHEADER => array(
+                    "Authorization: $token",
+                    "Content-Type: application/json"
+                ),
+                CURLOPT_POSTFIELDS => json_encode([
+                    "target" => $phone,
+                    "message" => $message
+                ])
+            ));
+            $response = curl_exec($curl);
+            curl_close($curl);
+            $result = json_decode($response, true);
+            if (isset($result['status']) && $result['status'] == true) {
+                return TRUE;
+            } else {
+                return FALSE;
+            }
+        }
+
+3. verify_otp (Line 1203-1310)
+
+        public function verify_otp()
+        {
+            if (!$this->input->is_ajax_request()) {
+                show_404();
+            }
+            $userId  = $this->input->post('user_id');
+            $otpInput = $this->input->post('otp');
+            $tokenData = $this->db->get_where('user_login_logs', [
+                'user_id' => $userId
+            ])->row();
+            if (!$tokenData) {
+                echo json_encode([
+                    'error' => true,
+                    'message' => 'OTP not found'
+                ]);
+                return;
+            }
+            if (strtotime($tokenData->expired_at) < time()) {
+                echo json_encode([
+                    'error' => true,
+                    'message' => 'OTP expired'
+                ]);
+                return;
+            }
+            if (!password_verify($otpInput, $tokenData->token)) {
+                echo json_encode([
+                    'error' => true,
+                    'message' => 'Wrong OTP number'
+                ]);
+                return;
+            }
+            // Hapus OTP setelah sukses
+            // $this->db->where('user_id', $userId);
+            // $this->db->delete('user_login_logs');
+
+            // Ambil data user
+            $qUser = $this->db->get_where('users', [
+                'user_id' => $userId
+            ]);
+            if ($qUser->num_rows() == 0) {
+                echo json_encode([
+                    'error' => true,
+                    'message' => 'User not found'
+                ]);
+                return;
+            }
+
+            $userData = $qUser->row();
+            if ($userData->is_active != 1) {
+                echo json_encode([
+                    'error' => true,
+                    'message' => 'Users is not active, please contact administrator'
+                ]);
+                return;
+            }
+
+            // Set session
+            $data = [
+                'personcode' => $userData->personcode,
+                'username' => $userData->username,
+                'person_address' => $userData->person_address,
+                'company' => $userData->company,
+                'job_title' => $userData->job_title,
+                'person_number' => $userData->person_number,
+                'valid_date' => date('d-m-Y', strtotime($userData->valid_date)),
+                'note' => $userData->note,
+                'ticketing_order' => $userData->ticketing_order,
+                'compressive_test' => $userData->compressive_test,
+                'accounts_receivable' => $userData->accounts_receivable,
+                'phone' => $userData->phone,
+                'email' => $userData->email,
+                'role_id' => $userData->role_id,
+                'images' => $userData->images
+            ];
+            $this->session->set_userdata($data);
+
+            // Redirect berdasarkan role
+            if ($userData->role_id == 1) {
+                $redirect = base_url('admin');
+            } elseif ($userData->role_id == 2) {
+                $dateNow = date('Y-m-d');
+                if (strtotime($userData->valid_date) < strtotime($dateNow)) {
+                    echo json_encode([
+                        'error' => true,
+                        'message' => 'Masa berlaku anda habis, harap hubungi administrator'
+                    ]);
+                    return;
+                }
+                $redirect = base_url('user');
+            } elseif ($userData->role_id == 4) {
+                $redirect = base_url('marketing');
+            } elseif ($userData->role_id == 5) {
+                $redirect = base_url('direktur');
+            } elseif ($userData->role_id == 6) {
+                $redirect = base_url('survey');
+            } elseif ($userData->role_id == 7) {
+                $redirect = base_url('kaqc');
+            } elseif ($userData->role_id == 9) {
+                $redirect = base_url('accounting');
+            } else {
+                $redirect = base_url('dashboard');
+            }
+            echo json_encode([
+                'success' => true,
+                'message' => 'Login successfully',
+                'redirect' => $redirect
+            ]);
+        }
+
+## Config
+Lokasi code:
+
+        farika_gps\application\config\config.php
+
+Code yg di tambah:
+
+1.  Token API=
+
+        $config['fonnte_token'] = 'nrGAkT1UggpcjYaGbnpP';
+
+2. Waktu Expired kode OTP (Menit)
+
+        $config['otp_expired_minutes'] = 5;
+
 
 ======================================================================================================================================================

@@ -639,9 +639,7 @@
         function showDetailP1(nik) {
             let url = "{{ route('hrd.performance.detail.p1', ':nik') }}";
             url = url.replace(':nik', encodeURIComponent(nik));
-            let startDate = $('#startDate').val();
-            let endDate = $('#endDate').val();
-            fetch(`/dashboard/performance/detail-p1/${nik}?startDate=${startDate}&endDate=${endDate}`)
+            fetch(`/dashboard/performance/detail-p1/${nik}`)
                 .then(response => response.json())
                 .then(data => {
                     console.log(data);
@@ -669,9 +667,7 @@
         function showDetailP3(nik) {
             let url = "{{ route('hrd.performance.detail.p3', ':nik') }}";
             url = url.replace(':nik', encodeURIComponent(nik));
-            let startDate = $('#startDate').val();
-            let endDate = $('#endDate').val();
-            fetch(`/dashboard/performance/detail-p3/${nik}?startDate=${startDate}&endDate=${endDate}`)
+            fetch(`/dashboard/performance/detail-p3/${nik}`)
                 .then(response => response.json())
                 .then(data => {
                     console.log(data);

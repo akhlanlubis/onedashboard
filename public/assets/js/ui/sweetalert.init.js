@@ -15,7 +15,6 @@ const commonAlertOptions = {
 
 $(document).on('click', '[data-alert="approveConfirm"]', function () {
     let button = this;
-
     Swal.fire({
         title: "Are you sure?",
         text: "You won't be able to revert this!",
@@ -30,11 +29,37 @@ $(document).on('click', '[data-alert="approveConfirm"]', function () {
     });
 });
 
+$(document).on('click', '[data-alert="approveCancel"]', function () {
+    let button = this;
+    Swal.fire({
+        title: "Are you sure?",
+        text: "You won't be able to revert this!",
+        icon: "warning",
+        showCancelButton: true,
+        confirmButtonText: "Yes",
+        ...commonAlertOptions
+    }).then((result) => {
+        if (result.isConfirmed) {
+            button.closest("form").submit();
+        }
+    });
+});
+
 function SuccessAlert() {
     Swal.fire({
         position: "center",
         icon: "success",
         title: "You have approved",
+        showConfirmButton: false,
+        timer: 1500,
+    });
+}
+
+function SuccessCancelAlert() {
+    Swal.fire({
+        position: "center",
+        icon: "success",
+        title: "You have cancelled",
         showConfirmButton: false,
         timer: 1500,
     });

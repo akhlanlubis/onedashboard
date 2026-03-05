@@ -51,7 +51,7 @@
 
         .company-name {
             font-family: "Bookman Old Style", Georgia, serif;
-            color: #d00000;
+            color: #fc140f;
             font-size: 34px;
             font-weight: bold;
             letter-spacing: 1px;
@@ -59,13 +59,13 @@
 
         .company-tagline {
             font-family: "Bookman Old Style", Georgia, serif;
-            color: #003366;
+            color: #374afc;
             font-size: 18px;
             font-weight: bold;
         }
 
         .company-info {
-            color: #003366;
+            color: #374afc;
             font-size: 13px;
             font-weight: 500;
         }
@@ -115,7 +115,7 @@
                                 <div class="company-tagline">
                                     ONE STOP CONCRETE SOLUTION
                                 </div>
-                                <div class="company-tagline" style="font-size:16px;">
+                                <div class="company-tagline">
                                     READYMIX & PRECAST CONCRETE
                                 </div>
                                 <div class="company-info mt-0">
@@ -192,9 +192,9 @@
                                         <td style="width: 20px">:</td>
                                         <?php
                                         if ($jenis->JENISTEST == 'Silinder') {
-                                            echo '<td style="width: 150px;">' . $jenis->JENISTEST . '(Luas Bidang Tekan : 176,625 cm2)</td>';
+                                            echo '<td style="width: 150px;">' . $jenis->JENISTEST . '(Luas Bidang Tekan : 176,625 cm<sup>2</sup>)</td>';
                                         } else {
-                                            echo '<td style="width: 150px;">' . $jenis->JENISTEST . '(Luas Bidang Tekan : 225 cm2)</td>';
+                                            echo '<td style="width: 150px;">' . $jenis->JENISTEST . '(Luas Bidang Tekan : 225 cm<sup>2</sup>)</td>';
                                         }
                                         ?>
                                     </tr>
@@ -222,7 +222,7 @@
 
                                                 <?php if ($jenis->JENISTEST == 'Silinder'): ?>
                                                 <th rowspan="2" class="text-center" style="vertical-align:middle">
-                                                    PREDIKSI<br>(28 Hari)<br>K (KG/CM2)
+                                                    PREDIKSI<br>(28 Hari)<br>K (KG/CM<sup>2</sup>)
                                                 </th>
                                                 <?php endif; ?>
 
@@ -239,13 +239,27 @@
                                                 <?php if ($jenis->JENISTEST == 'Silinder'): ?>
                                                 <th class="text-center">FC (MPA)</th>
                                                 <?php else: ?>
-                                                <th class="text-center">KG/CM2</th>
+                                                <th class="text-center">KG/CM<sup>2</sup></th>
                                                 <?php endif; ?>
                                             </tr>
                                         </thead>
 
                                         <tbody>
                                             <?php
+                                            $bulanIndo = [
+                                                'Jan' => 'Jan',
+                                                'Feb' => 'Feb',
+                                                'Mar' => 'Mar',
+                                                'Apr' => 'Apr',
+                                                'May' => 'Mei',
+                                                'Jun' => 'Jun',
+                                                'Jul' => 'Jul',
+                                                'Aug' => 'Agu',
+                                                'Sep' => 'Sep',
+                                                'Oct' => 'Okt',
+                                                'Nov' => 'Nov',
+                                                'Dec' => 'Des',
+                                                ];
                                             $MUTUK   = intval(substr($beton->MUTUBETON, 2));
                                             $NILAIFC = $MUTUK * 0.83 / 10.197;
                                             $datasets = [
@@ -258,8 +272,8 @@
                                                 if (count($dataTes) == 0) continue;
                                                 $totalPrediksi = 0;
                                                 foreach ($dataTes as $row):
-                                                    $tglCor  = date('d M, Y', strtotime($row->TANGGAL));
-                                                    $tglTes  = date('d M, Y', strtotime($row->TANGGALTEST));
+                                                    $tglCor  = str_replace(array_keys($bulanIndo), array_values($bulanIndo), date('d-M-Y', strtotime($row->TANGGAL)));
+                                                    $tglTes  = str_replace(array_keys($bulanIndo), array_values($bulanIndo), date('d-M-Y', strtotime($row->TANGGALTEST)));
                                                     $prediksi28K = ($row->PREDIKSI / 0.83) * 10.197;
                                                     if ($jenis->JENISTEST == 'Kubus') {
                                                         $valP = ($row->KG / $MUTUK) * 100;
@@ -267,6 +281,7 @@
                                                         $valP = ($row->KG / $NILAIFC) * 100;
                                                     }
                                             ?>
+
                                             <tr>
                                                 <td class="text-center"><?= $noGlobal++ ?></td>
                                                 <td class="text-center"><?= $tglCor ?></td>
@@ -295,7 +310,7 @@
                                                     style="text-align:center">
                                                     Nilai Rata - Rata :
                                                     <?= number_format($avg, 2, '.', '') ?>
-                                                    <?= $jenis->JENISTEST == 'Silinder' ? ' fc Mpa' : ' KG/CM2' ?>
+                                                    <?= $jenis->JENISTEST == 'Silinder' ? ' fc Mpa' : ' KG/CM<sup>2</sup>' ?>
                                                 </td>
                                             </tr>
                                             <?php endforeach; ?>
@@ -304,186 +319,86 @@
                                 </div>
                             </div>
                         </div>
+
                         @php
                             $nikLogin = auth()->user()->nik ?? null;
                         @endphp
 
-                        <div class="row mt-8">
-                            {{-- <div class="col-12 text-end mb-0">
-                                Pekanbaru, {{ $tanggal }}
-                            </div> --}}
-                            {{-- <div class="col-6 text-start">
-                                Checked By
-                            </div>
-                            <div class="col-6 text-end">
-                                Prepared By
-                            </div>
-                            <div class="col-6 text-start mt-4 d-flex align-items-center">
-                                @if (!empty($beton->TTD_CHECKEDBY))
-                                    <img src="{{ $beton->TTD_CHECKEDBY }}" width="90">
-                                @elseif ($nikLogin == $beton->CHECKEDBY)
-                                    <form action="{{ route('concrete.approval', encrypt($beton->KODEJADWAL)) }}"
-                                        method="POST">
-                                        @csrf
-                                        <input type="hidden" name="field" value="TTD_CHECKEDBY">
-                                        <button type="button" class="btn btn-sm btn-success"
-                                            data-alert="approveConfirm">
-                                            Approve
-                                        </button>
-                                    </form>
-                                @else
-                                    <td>
-                                        <button type="button" class="btn btn-sm btn-secondary" disabled>
-                                            <i class="bi bi-lock-fill me-1"></i> Approve
-                                        </button>
-                                @endif
-                            </div>
-                            <div class="col-6 text-end mt-4 d-flex align-items-center justify-content-end">
-                                @if (!empty($beton->TTD_PREPAREDBY))
-                                    <img src="{{ $beton->TTD_PREPAREDBY }}" width="90">
-                                @elseif ($nikLogin == $beton->PREPAREDBY)
-                                    <form action="{{ route('concrete.approval', encrypt($beton->KODEJADWAL)) }}"
-                                        method="POST">
-                                        @csrf
-                                        <input type="hidden" name="field" value="TTD_PREPAREDBY">
-                                        <button type="button" class="btn btn-sm btn-success"
-                                            data-alert="approveConfirm">Approve</button>
-                                    </form>
-                                @else
-                                    <button type="button" class="btn btn-sm btn-secondary" disabled>
-                                        <i class="bi bi-lock-fill me-1"></i> Approve
-                                    </button>
-                                @endif
-                            </div>
-                            <div class="col-6 text-start mt-4">
-                                {{ $namaCheckedBy->name ?? '-' }}
-                            </div>
-                            <div class="col-6 text-end mt-4">
-                                {{ $namaPreparedBy->name ?? '-' }}
-                            </div> --}}
-                        </div>
-                        <table class="table table-borderless text-center align-middle m-0">
+                        <div class="mt-8">
+                            <table class="table table-borderless text-center align-middle m-0">
+                                <tbody>
+                                    <tr class="text-center">
+                                        <td></td>
+                                        <td></td>
+                                        @php
+                                            \Carbon\Carbon::setLocale('id');
+                                        @endphp
+                                        <td class="pb-0 fs-6 text-end" width="30%">Pekanbaru,
+                                            {{ \Carbon\Carbon::parse($beton->TANGGAL_ACC ?? now())->translatedFormat('d F Y') }}
+                                        </td>
+                                    </tr>
 
-                            <tbody>
-                                <tr class="text-center">
-                                    <td></td>
-                                    <td></td>
-                                    <td class="pb-0 fs-6 text-end" width="30%">Pekanbaru, {{ $tanggal }}</td>
-                                </tr>
-                                <tr class="text-center">
-                                    <td class="p-0 fs-6" width="32%">Checked By</td>
-                                    <td></td>
-                                    <td class="p-0 fs-6" width="32%">Prepared By</td>
-                                </tr>
+                                    <tr class="text-center">
+                                        <td class="p-0 fs-6" width="32%">Checked By</td>
+                                        <td></td>
+                                        <td class="p-0 fs-6" width="32%">Prepared By</td>
+                                    </tr>
 
-                                <tr class="text-center">
-                                    <td class="p-2" width="32%">
-                                        @if (!empty($beton->TTD_CHECKEDBY))
-                                            <img src="{{ $beton->TTD_CHECKEDBY }}" width="90">
-                                        @elseif ($nikLogin == $beton->CHECKEDBY)
-                                            <form action="{{ route('concrete.approval', encrypt($beton->KODEJADWAL)) }}"
-                                                method="POST">
-                                                @csrf
-                                                <input type="hidden" name="field" value="TTD_CHECKEDBY">
-                                                <button type="button" class="btn btn-sm btn-success"
-                                                    data-alert="approveConfirm">
-                                                    Approve
-                                                </button>
-                                            </form>
-                                        @else
-                                            <button type="button" class="btn btn-sm btn-secondary" disabled>
-                                                <i class="bi bi-lock-fill me-1"></i> Approve
-                                            </button>
-                                        @endif
-                                    </td>
-
-                                    <td></td>
-
-                                    <td class="p-2" width="32%">
-                                        @if (!empty($beton->TTD_PREPAREDBY))
-                                            <img src="{{ $beton->TTD_PREPAREDBY }}" width="90">
-                                        @elseif ($nikLogin == $beton->PREPAREDBY)
-                                            <form action="{{ route('concrete.approval', encrypt($beton->KODEJADWAL)) }}"
-                                                method="POST">
-                                                @csrf
-                                                <input type="hidden" name="field" value="TTD_PREPAREDBY">
-                                                <button type="button" class="btn btn-sm btn-success"
-                                                    data-alert="approveConfirm">
-                                                    Approve
-                                                </button>
-                                            </form>
-                                        @else
-                                            <button type="button" class="btn btn-sm btn-secondary" disabled>
-                                                <i class="bi bi-lock-fill me-1"></i> Approve
-                                            </button>
-                                        @endif
-                                    </td>
-                                </tr>
-
-                                <tr class="text-center">
-                                    <td class="p-2 fs-6" width="32%">{{ $namaCheckedBy->name ?? '-' }}</td>
-                                    <td></td>
-                                    <td class="p-2 fs-6" width="32%">{{ $namaPreparedBy->name ?? '-' }}</td>
-                                </tr>
-                            </tbody>
-                        </table>
-
-
-                        {{-- <div class="card-group">
-                            <div class="card">
-                                <div class="card-body text-center">
-                                    <P>Checked By</P>
-                                    <div>
-                                        @if (!empty($beton->TTD_CHECKEDBY))
-                                            <img src="{{ $beton->TTD_CHECKEDBY }}" width="90">
-                                        @elseif ($nikLogin == $beton->CHECKEDBY)
-                                            <form action="{{ route('concrete.approval', encrypt($beton->KODEJADWAL)) }}"
-                                                method="POST">
-                                                @csrf
-                                                <input type="hidden" name="field" value="TTD_CHECKEDBY">
-                                                <button type="button" class="btn btn-sm btn-success"
-                                                    data-alert="approveConfirm">
-                                                    Approve
-                                                </button>
-                                            </form>
-                                        @else
-                                            <td>
+                                    <tr class="text-center">
+                                        <td class="p-2" width="32%">
+                                            @if (!empty($beton->TTD_CHECKEDBY))
+                                                <img src="{{ $beton->TTD_CHECKEDBY }}" width="90">
+                                            @elseif ($nikLogin == $beton->CHECKEDBY)
+                                                <form
+                                                    action="{{ route('concrete.approval', encrypt($beton->KODEJADWAL)) }}"
+                                                    method="POST">
+                                                    @csrf
+                                                    <input type="hidden" name="field" value="TTD_CHECKEDBY">
+                                                    <button type="button" class="btn btn-sm btn-success"
+                                                        data-alert="approveConfirm">
+                                                        Approve
+                                                    </button>
+                                                </form>
+                                            @else
                                                 <button type="button" class="btn btn-sm btn-secondary" disabled>
                                                     <i class="bi bi-lock-fill me-1"></i> Approve
                                                 </button>
-                                        @endif
-                                    </div>
-                                    <p class="mt-5">{{ $namaCheckedBy->name ?? '-' }}</p>
-                                </div>
-                            </div>
-                            <div class="card">
-                            </div>
-                            <div class="card">
-                            </div>
-                            <div class="card">
-                                <div class="card-body text-center">
-                                    <p>Prepared By</p>
-                                    <div>
-                                        @if (!empty($beton->TTD_PREPAREDBY))
-                                            <img src="{{ $beton->TTD_PREPAREDBY }}" width="90">
-                                        @elseif ($nikLogin == $beton->PREPAREDBY)
-                                            <form action="{{ route('concrete.approval', encrypt($beton->KODEJADWAL)) }}"
-                                                method="POST">
-                                                @csrf
-                                                <input type="hidden" name="field" value="TTD_PREPAREDBY">
-                                                <button type="button" class="btn btn-sm btn-success"
-                                                    data-alert="approveConfirm">Approve</button>
-                                            </form>
-                                        @else
-                                            <button type="button" class="btn btn-sm btn-secondary" disabled>
-                                                <i class="bi bi-lock-fill me-1"></i> Approve
-                                            </button>
-                                        @endif
-                                    </div>
-                                    <p class="mt-5">{{ $namaPreparedBy->name ?? '-' }}</p>
-                                </div>
-                            </div>
-                        </div> --}}
+                                            @endif
+                                        </td>
+
+                                        <td></td>
+
+                                        <td class="p-2" width="32%">
+                                            @if (!empty($beton->TTD_PREPAREDBY))
+                                                <img src="{{ $beton->TTD_PREPAREDBY }}" width="90">
+                                            @elseif ($nikLogin == $beton->PREPAREDBY)
+                                                <form
+                                                    action="{{ route('concrete.approval', encrypt($beton->KODEJADWAL)) }}"
+                                                    method="POST">
+                                                    @csrf
+                                                    <input type="hidden" name="field" value="TTD_PREPAREDBY">
+                                                    <button type="button" class="btn btn-sm btn-success"
+                                                        data-alert="approveConfirm">
+                                                        Approve
+                                                    </button>
+                                                </form>
+                                            @else
+                                                <button type="button" class="btn btn-sm btn-secondary" disabled>
+                                                    <i class="bi bi-lock-fill me-1"></i> Approve
+                                                </button>
+                                            @endif
+                                        </td>
+                                    </tr>
+
+                                    <tr class="text-center">
+                                        <td class="p-2 fs-6" width="32%">{{ $namaCheckedBy->name ?? '-' }}</td>
+                                        <td></td>
+                                        <td class="p-2 fs-6" width="32%">{{ $namaPreparedBy->name ?? '-' }}</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+
                         <div class="d-print-none mt-3">
                             <div class="float-end">
                                 <button type="button" onclick="window.history.back();"
@@ -494,6 +409,32 @@
                                     class="btn btn-primary btn-sm waves-effect waves-light ms-2">
                                     <i class="bi bi-printer me-1"></i> PRINT
                                 </button>
+
+                                @php
+                                    $nikLogin = auth()->user()->nik;
+                                @endphp
+
+                                @if ($nikLogin == $beton->CHECKEDBY && !empty($beton->TTD_CHECKEDBY))
+                                    <form action="{{ route('cancel.approval', encrypt($beton->KODEJADWAL)) }}"
+                                        method="POST" class="d-inline">
+                                        @csrf
+                                        <input type="hidden" name="field" value="TTD_CHECKEDBY">
+                                        <button type="button" class="btn btn-danger btn-sm waves-effect waves-light ms-2"
+                                            data-alert="approveCancel">
+                                            CANCEL ACC
+                                        </button>
+                                    </form>
+                                @elseif ($nikLogin == $beton->PREPAREDBY && !empty($beton->TTD_PREPAREDBY))
+                                    <form action="{{ route('cancel.approval', encrypt($beton->KODEJADWAL)) }}"
+                                        method="POST" class="d-inline">
+                                        @csrf
+                                        <input type="hidden" name="field" value="TTD_PREPAREDBY">
+                                        <button type="button" class="btn btn-danger btn-sm waves-effect waves-light ms-2"
+                                            data-alert="approveCancel">
+                                            CANCEL ACC
+                                        </button>
+                                    </form>
+                                @endif
                             </div>
                         </div>
                     </div>
@@ -501,8 +442,6 @@
             </div>
         </div>
     </div>
-    </div>
-
     </main>
 
 @endsection
@@ -516,12 +455,18 @@
     <script src="{{ asset('assets/libs/sweetalert2/sweetalert2.min.js') }}"></script>
     <script src="{{ asset('assets/js/ui/sweetalert.init.js') }}"></script>
 
-
     <script type="module" src="{{ asset('assets/js/app.js') }}"></script>
     @if (session('success'))
         <script>
             $(document).ready(function() {
                 SuccessAlert();
+            });
+        </script>
+    @endif
+    @if (session('cancel'))
+        <script>
+            $(document).ready(function() {
+                SuccessCancelAlert();
             });
         </script>
     @endif

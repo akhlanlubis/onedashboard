@@ -604,18 +604,14 @@ class DashboardHrdController extends Controller
         ]);
     }
 
-    public function detailP1(Request $request, $nik)
+    public function detailP1($nik)
     {
         $month = Carbon::now()->subMonth()->month;
         $year = Carbon::now()->subMonth()->year;
 
-        $startDate = $request->start_date
-            ? Carbon::parse($request->start_date)->startOfDay()
-            : Carbon::create($year, $month, 1)->startOfMonth(); // fallback
+        $startDate = Carbon::create($year, $month, 1)->startOfMonth(); // fallback
 
-        $endDate = $request->end_date
-            ? Carbon::parse($request->end_date)->endOfDay()
-            : Carbon::create($year, $month, 1)->endOfMonth(); // fallback
+        $endDate = Carbon::create($year, $month, 1)->endOfMonth(); // fallback
 
         $bawahan = Employee::with('user')
             ->where('PENILAI_1', $nik)
@@ -633,32 +629,28 @@ class DashboardHrdController extends Controller
             ->toArray();
 
 
-$result = $bawahan->map(function ($item) use ($evaluasi) {
-    $nikUser = strtoupper(trim($item->user->nik ?? ''));
-    $status = in_array($nikUser, $evaluasi);
+        $result = $bawahan->map(function ($item) use ($evaluasi) {
+            $nikUser = strtoupper(trim($item->user->nik ?? ''));
+            $status = in_array($nikUser, $evaluasi);
 
-    return [
-        'nik'    => $nikUser,
-        'name'   => $item->user->name ?? '-',
-        'status' => $status ? 'Sudah Dinilai' : 'Belum Dinilai'
-    ];
-});
+            return [
+                'nik'    => $nikUser,
+                'name'   => $item->user->name ?? '-',
+                'status' => $status ? 'Sudah Dinilai' : 'Belum Dinilai'
+            ];
+        });
 
         return response()->json($result->values());
     }
 
-    public function detailP3(Request $request, $nik)
+    public function detailP3($nik)
     {
         $month = Carbon::now()->subMonth()->month;
         $year = Carbon::now()->subMonth()->year;
 
-        $startDate = $request->start_date
-            ? Carbon::parse($request->start_date)->startOfDay()
-            : Carbon::create($year, $month, 1)->startOfMonth(); // fallback
+        $startDate = Carbon::create($year, $month, 1)->startOfMonth(); // fallback
 
-        $endDate = $request->end_date
-            ? Carbon::parse($request->end_date)->endOfDay()
-            : Carbon::create($year, $month, 1)->endOfMonth(); // fallback
+        $endDate = Carbon::create($year, $month, 1)->endOfMonth(); // fallback
 
         $bawahan = Employee::with('user')
             ->where('PENILAI_3', $nik)
@@ -675,16 +667,16 @@ $result = $bawahan->map(function ($item) use ($evaluasi) {
             ->unique()
             ->toArray();
 
-$result = $bawahan->map(function ($item) use ($evaluasi) {
-    $nikUser = strtoupper(trim($item->user->nik ?? ''));
-    $status = in_array($nikUser, $evaluasi);
+        $result = $bawahan->map(function ($item) use ($evaluasi) {
+            $nikUser = strtoupper(trim($item->user->nik ?? ''));
+            $status = in_array($nikUser, $evaluasi);
 
-    return [
-        'nik'    => $nikUser,
-        'name'   => $item->user->name ?? '-',
-        'status' => $status ? 'Sudah Dinilai' : 'Belum Dinilai'
-    ];
-});
+            return [
+                'nik'    => $nikUser,
+                'name'   => $item->user->name ?? '-',
+                'status' => $status ? 'Sudah Dinilai' : 'Belum Dinilai'
+            ];
+        });
 
         return response()->json($result->values());
     }

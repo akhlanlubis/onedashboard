@@ -217,20 +217,16 @@ Route::middleware('auth')->group(function () {
         Route::get('/role-permissions/{role}', [RolePermissionController::class, 'getPermissions']);
         Route::post('/role-permissions', [RolePermissionController::class, 'store'])->name('role_permissions.store');
 
-
+        // Lokasi Absensi Android
         Route::get('/absensi', [DashboardController::class, 'indexabsensi'])->name('absensi.index');
         Route::post('/absensi/store', [DashboardController::class, 'storeabsensi'])->name('absensi.store');
         Route::put('/absensi/update/{kode}', [DashboardController::class, 'updateabsensi'])->name('absensi.update');
 
-
+        // Test Beton
         Route::get('/tes_beton', [DashboardController::class, 'indextesbeton'])->name('tesbeton.index');
         Route::get('/tesbeton/detail/{KODEJADWAL}', [DashboardController::class, 'detailtesbeton'])->name('tesbeton.detail');
-        Route::post('/concrete-approval/{KODEJADWAL}',[DashboardController::class, 'concrete_approval'])->name('concrete.approval');
-
-
-
-
-
+        Route::post('/concrete-approval/{KODEJADWAL}', [DashboardController::class, 'concrete_approval'])->name('concrete.approval');
+        Route::post('/tesbeton/{KODEJADWAL}/cancel-approval', [DashboardController::class, 'cancel_approval'])->name('cancel.approval');
 
         // Ticketing
         Route::get('/ticketing', [DashboardController::class, 'indexticketing'])->name('ticketing.index');
@@ -243,13 +239,10 @@ Route::middleware('auth')->group(function () {
 
         // Voting
         Route::get('/vote', [DashboardController::class, 'indexvote'])->name('vote.index');
-        Route::get('/vote/{category}', [DashboardController::class, 'showvote'])
-            ->name('vote.show');
-        Route::post('/vote', [DashboardController::class, 'storevote'])
-            ->name('vote.store');
+        Route::get('/vote/{category}', [DashboardController::class, 'showvote'])->name('vote.show');
+        Route::post('/vote', [DashboardController::class, 'storevote'])->name('vote.store');
         Route::get('/reportvoting', [DashboardController::class, 'reportvote'])->name('vote.report');
-        Route::get('/reportvoting/{category}', [DashboardController::class, 'reportresult'])
-            ->name('vote.result');
+        Route::get('/reportvoting/{category}', [DashboardController::class, 'reportresult'])->name('vote.result');
 
         // SPK
         Route::get('/spk', [DashboardController::class, 'indexspk'])->name('workorder.index');
@@ -258,12 +251,9 @@ Route::middleware('auth')->group(function () {
         Route::put('/spk/{workorder}', [DashboardController::class, 'updatespk'])->name('workorder.update');
         Route::delete('/spk/{workorder}', [DashboardController::class, 'destroyspk'])->name('workorder.destroy');
         Route::get('/iboxhrd', [DashboardController::class, 'inboxhrd'])->name('workorder.inboxhrd');
-        Route::put('/spk/{id}/approve', [DashboardController::class, 'approve'])
-            ->name('workorder.approve');
-        Route::put('/spk/{id}/reject', [DashboardController::class, 'reject'])
-            ->name('workorder.reject');
+        Route::put('/spk/{id}/approve', [DashboardController::class, 'approve'])->name('workorder.approve');
+        Route::put('/spk/{id}/reject', [DashboardController::class, 'reject'])->name('workorder.reject');
         Route::get('/dashboard', [DashboardController::class, 'inboxspk'])->name('dashboard.inboxspk');
-
 
         // Attendance Management
         Route::get('/attendance', [DashboardController::class, 'indexAttendance'])->name('attendance.index');
@@ -281,13 +271,12 @@ Route::middleware('auth')->group(function () {
         // End Core
 
         Route::get('employee_requests/{id}/approvals', [EmployeeRequestApprovalController::class, 'index'])->name('employee_requests.approvals');
-
         Route::post('employee_requests/approvals/{approvalId}/update', [EmployeeRequestApprovalController::class, 'updateStatus'])->name('employee_requests.approvals.update');
         Route::post('employee_requests/{employee_request}/approval', [EmployeeRequestApprovalController::class, 'approveOrReject'])->name('employee_requests.approval');
     });
 });
 
-Route::middleware('auth')->group(function () {
+Route::middleware(['auth','roleHRD'])->group(function () {
     // Perusahaan
     Route::get('/companies', [DashboardController::class, 'index_company'])->name('index.company');
     // Route::get('/companies', [\App\Http\Controllers\ContentController::class, 'index_company']);
