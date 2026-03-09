@@ -62,9 +62,25 @@
                 <div class="folder-icon"></div>
                 <div class="folder-name">Penilaian</div>
             </div>
-                        <div class="folder-item">
+            <div class="folder-item">
                 <div class="folder-icon"></div>
                 <div class="folder-name">Hasil Tes</div>
+            </div>
+            <div class="folder-item">
+                <div class="folder-icon"></div>
+                <div class="folder-name">Penilaian Kepala Produksi</div>
+            </div>
+            <div class="folder-item">
+                <div class="folder-icon"></div>
+                <div class="folder-name">Penilaian Quality Control</div>
+            </div>
+            <div class="folder-item">
+                <div class="folder-icon"></div>
+                <div class="folder-name">Penilaian Truck Mixer</div>
+            </div>
+            <div class="folder-item">
+                <div class="folder-icon"></div>
+                <div class="folder-name">Penilaian DT & KT</div>
             </div>
         </div>
     </div>
@@ -75,7 +91,7 @@
 @section('js')
     <script>
         document.querySelectorAll('.folder-item').forEach(item => {
-            item.addEventListener('click', function() {
+            item.addEventListener('click', function () {
                 let folderName = this.querySelector('.folder-name').textContent.trim();
                 window.location.href = "/dashboard/hrd/reports/" + encodeURIComponent(folderName.toLowerCase().trim().replace(/[^\w\s-]/g, '').replace(/\s+/g, '_').replace(/-+/g, '_'));
             });

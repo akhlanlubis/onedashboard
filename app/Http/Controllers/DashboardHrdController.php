@@ -2,6 +2,10 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\MsIndikator;
+use App\Models\MsPic;
+use App\Models\MsPicIndikator;
+use App\Models\User;
 use Carbon\Carbon;
 use App\Models\Division;
 use App\Models\Employee;
@@ -634,8 +638,8 @@ class DashboardHrdController extends Controller
             $status = in_array($nikUser, $evaluasi);
 
             return [
-                'nik'    => $nikUser,
-                'name'   => $item->user->name ?? '-',
+                'nik' => $nikUser,
+                'name' => $item->user->name ?? '-',
                 'status' => $status ? 'Sudah Dinilai' : 'Belum Dinilai'
             ];
         });
@@ -672,8 +676,8 @@ class DashboardHrdController extends Controller
             $status = in_array($nikUser, $evaluasi);
 
             return [
-                'nik'    => $nikUser,
-                'name'   => $item->user->name ?? '-',
+                'nik' => $nikUser,
+                'name' => $item->user->name ?? '-',
                 'status' => $status ? 'Sudah Dinilai' : 'Belum Dinilai'
             ];
         });
@@ -918,6 +922,39 @@ class DashboardHrdController extends Controller
             ]);
         } elseif ($path == 'hasil_tes') {
             return $this->result();
+        } elseif ($path == 'penilaian_kepala_produksi') {
+            $startDate = request('start_date');
+            $endDate = request('end_date');
+
+            // default bulan ini
+            if (!$startDate && !$endDate) {
+                $startDate = Carbon::now()->startOfMonth()->format('Y-m-d');
+                $endDate = Carbon::now()->endOfMonth()->format('Y-m-d');
+            }
+
+            $ms_pic_indiks = MsPicIndikator::query()
+                ->with(['ms_pic', 'ms_indikator'])
+                ->when($startDate, function ($q) use ($startDate) {
+                    $q->whereDate('bulan', '>=', $startDate);
+                })
+                ->when($endDate, function ($q) use ($endDate) {
+                    $q->whereDate('bulan', '<=', $endDate);
+                })
+                ->get();
+
+            $ms_indikator = MsIndikator::query()->get();
+            $ms_pic = MsPic::query()->with(['user:id,name'])->get();
+            $users = User::query()->select('id', 'name')->get();
+
+            return view('dashboard.hrd.reports.nilai_kepala_produksi', [
+                'bulan' => Carbon::parse($startDate)->translatedFormat('F Y'),
+                'ms_pic_indiks' => $ms_pic_indiks,
+                'ms_indikator' => $ms_indikator,
+                'ms_pic' => $ms_pic,
+                'users' => $users,
+                'startDate' => $startDate,
+                'endDate' => $endDate
+            ]);
         } else {
             abort(404, 'Report not found.');
         }
@@ -929,9 +966,9 @@ class DashboardHrdController extends Controller
         $disc = $this->reportDiscResult();
         $math = $this->reportMathResult();
         return view('dashboard.hrd.reports.result_test', [
-            'disc'      => $disc,
-            'karyawan'  => $math['karyawan'],
-            'operasional'  => $math['operasional'],
+            'disc' => $disc,
+            'karyawan' => $math['karyawan'],
+            'operasional' => $math['operasional'],
         ]);
     }
 
@@ -945,7 +982,7 @@ class DashboardHrdController extends Controller
 
         $data = collect($response->json()['data']);
         $fromDate = request('from_date');
-        $toDate   = request('to_date');
+        $toDate = request('to_date');
         $data = $data->filter(function ($item) use ($fromDate, $toDate) {
             if (empty($item['created_at'])) {
                 return false;
@@ -983,7 +1020,7 @@ class DashboardHrdController extends Controller
         }
         return response()->json([
             'status' => true,
-            'data'   => $response->json('data')
+            'data' => $response->json('data')
         ]);
     }
 
@@ -996,7 +1033,7 @@ class DashboardHrdController extends Controller
         }
         $data = collect($response->json()['data']);
         $fromDate = request('from_date');
-        $toDate   = request('to_date');
+        $toDate = request('to_date');
         $data = $data->filter(function ($item) use ($fromDate, $toDate) {
             $date = Carbon::parse($item['created_at'])->startOfDay();
             if ($fromDate && $date->lt(Carbon::parse($fromDate)->startOfDay())) {
@@ -1013,9 +1050,9 @@ class DashboardHrdController extends Controller
             ->groupBy('user_id')
             ->map(function ($items, $userId) {
                 return [
-                    'user_id'      => $userId,
+                    'user_id' => $userId,
                     'jumlah_benar' => $items->sum('isCorrect'),
-                    'created_at'   => Carbon::parse($items->first()['created_at'])->format('d-m-Y'),
+                    'created_at' => Carbon::parse($items->first()['created_at'])->format('d-m-Y'),
                 ];
             })->values();
 
@@ -1023,16 +1060,16 @@ class DashboardHrdController extends Controller
             ->where('role', 'operasional')
             ->map(function ($item) {
                 return [
-                    'user_id'         => $item['user_id'],
+                    'user_id' => $item['user_id'],
                     'correct_answers' => $item['correct_answers'],
-                    'score'           => $item['score'],
+                    'score' => $item['score'],
                     'total_questions' => $item['total_questions'],
-                    'created_at'      => Carbon::parse($item['created_at'])->format('d-m-Y'),
+                    'created_at' => Carbon::parse($item['created_at'])->format('d-m-Y'),
                 ];
             })->values();
 
         return [
-            'karyawan'    => $karyawan,
+            'karyawan' => $karyawan,
             'operasional' => $operasional,
         ];
     }

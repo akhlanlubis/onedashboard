@@ -39,7 +39,7 @@
                                         </thead>
                                         @forelse ($grouped as $nik => $penilai)
                                             <tr>
-                                                <td class="fw-medium">{{ $loop->iteration }}</td>
+                                                <td class="fw-bold">{{ $loop->iteration }}</td>
                                                 <td>{{ $nik }}</td>
                                                 <td>
                                                     {{ isset($penilai['P1']) ? number_format($rataPerPenilai[$nik]['P1'], 2) : '-' }}

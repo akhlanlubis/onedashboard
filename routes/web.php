@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\PenilaianKepalaController;
 use App\Models\Company;
 use App\Models\SubMenu;
 use App\Models\LeaveRequest;
@@ -260,6 +261,14 @@ Route::middleware('auth')->group(function () {
         Route::get('/attendance/detailattendance', [DashboardController::class, 'detailAttendance'])->name('attendance.detailattendance');
         Route::get('/attendance_management/{id}', [DashboardController::class, 'showAttendance'])->name('attendance_management.show');
 
+        // Penilaian Kepala Produksi Management
+        // --Create
+        Route::post('/penilaian/kepala-produksi/indikator', [PenilaianKepalaController::class, 'create'])->name('indikator.store');
+        // --Edit
+        Route::put('/penilaian/kepala-produksi/indikator/edit/{ms_pic_indiks}', [PenilaianKepalaController::class, 'update'])->name('indikator.update');
+        // --Export
+        Route::get('/penilaian/kepala-produksi/indikator/export', [PenilaianKepalaController::class, 'export'])->name('indikator.export');
+
         // Core Module
         Route::get('/{table}', [ContentController::class, 'index']);
         Route::get('/{table}/create', [ContentController::class, 'create']);
@@ -276,7 +285,7 @@ Route::middleware('auth')->group(function () {
     });
 });
 
-Route::middleware(['auth','roleHRD'])->group(function () {
+Route::middleware(['auth', 'roleHRD'])->group(function () {
     // Perusahaan
     Route::get('/companies', [DashboardController::class, 'index_company'])->name('index.company');
     // Route::get('/companies', [\App\Http\Controllers\ContentController::class, 'index_company']);

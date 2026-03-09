@@ -114,4 +114,10 @@ class User extends Authenticatable
     {
         return $this->belongsTo(User::class, 'employee_id');
     }
+
+    // Master PIC
+    public function ms_pic()
+    {
+        return $this->hasOne(MsPic::class);
+    }
 }

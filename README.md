@@ -2907,3 +2907,417 @@ Code yg di tambah:
 
 
 ======================================================================================================================================================
+
+
+# Penilaian Kepala Produksi - Faiz
+
+## Migration
+Dibuat 3 Migrasi, yaitu:
+1. ms_pic
+
+    Schema::create('ms_pics', function (Blueprint $table) {
+        $table->id();
+        $table->foreignIdFor(User::class)->constrained()->cascadeOnDelete();
+        $table->timestamps();
+    });
+
+2. ms_indikator
+
+    Schema::create('ms_indikators', function (Blueprint $table) {
+        $table->id();
+        $table->string('nama');
+        $table->enum('type', ['a', 'b']);
+        $table->timestamps();
+    });
+
+3. ms_pic_indikator
+
+    Schema::create('ms_pic_indikators', function (Blueprint $table) {
+        $table->id();
+        $table->foreignIdFor(MsPic::class)->nullable()->constrained()->cascadeOnDelete();
+        $table->foreignIdFor(MsIndikator::class)->constrained()->cascadeOnDelete();
+        $table->date('bulan');
+        $table->integer('target')->default('25');
+        $table->timestamps();
+    });
+
+## Seeder
+Dibuat 1 seeder untuk ms_indikator, yaitu:
+
+1. MsIndikatorSeeder
+
+        MsIndikator::create(['nama' => 'Jumlah Hari Masuk', 'type' => 'b']);
+
+## Controller
+
+# 1. Modifikasi pada Controller : DashboardHrdController.php
+Modifikasi penambahan halaman penilaian kepala produksi
+
+Rincian:
+1. line 5 - 8 {
+    use App\Models\MsIndikator;
+    use App\Models\MsPic;
+    use App\Models\MsPicIndikator;
+    use App\Models\User;
+}
+
+2. line 925 - 957 {
+    } elseif ($path == 'penilaian_kepala_produksi') {
+        $startDate = request('start_date');
+        $endDate = request('end_date');
+
+        // default bulan ini
+        if (!$startDate && !$endDate) {
+            $startDate = Carbon::now()->startOfMonth()->format('Y-m-d');
+            $endDate = Carbon::now()->endOfMonth()->format('Y-m-d');
+        }
+
+        $ms_pic_indiks = MsPicIndikator::query()
+            ->with(['ms_pic', 'ms_indikator'])
+            ->when($startDate, function ($q) use ($startDate) {
+                $q->whereDate('bulan', '>=', $startDate);
+            })
+            ->when($endDate, function ($q) use ($endDate) {
+                $q->whereDate('bulan', '<=', $endDate);
+            })
+            ->get();
+
+        $ms_indikator = MsIndikator::query()->get();
+        $ms_pic = MsPic::query()->with(['user:id,name'])->get();
+        $users = User::query()->select('id', 'name')->get();
+
+        return view('dashboard.hrd.reports.nilai_kepala_produksi', [
+            'bulan' => Carbon::parse($startDate)->translatedFormat('F Y'),
+            'ms_pic_indiks' => $ms_pic_indiks,
+            'ms_indikator' => $ms_indikator,
+            'ms_pic' => $ms_pic,
+            'users' => $users,
+            'startDate' => $startDate,
+            'endDate' => $endDate
+        ]);
+}
+
+# 2. Dibuat Controller Baru : PenilaianKepalaController.php
+Pembuatan Controller baru yang berisikan fungsi Create, Update, Export
+
+Rincian:
+
+class PenilaianKepalaController extends Controller
+{
+
+    public function create(Request $request)
+    {
+        try {
+            $validated = $request->validate([
+                'type' => 'required|in:a,b',
+                'target' => 'required|numeric|min:0',
+                'bulan' => 'required|date_format:Y-m',
+                'nama' => 'nullable|string|max:255',
+
+                'user_id' => 'nullable|exists:users,id',
+
+                'ms_pic_id' => 'nullable|exists:ms_pics,id',
+
+                'ms_indikator_id' => 'nullable|exists:ms_indikators,id',
+            ]);
+
+            if ($validated['type'] === 'b') {
+                $validated['ms_indikator_id'] = '1';
+
+                DB::transaction(function () use ($validated) {
+                    // Jika Tambah PIC
+                    if ($validated['user_id'] || !$validated['ms_pic_id']) {
+                        $pic = MsPic::firstOrCreate(['user_id' => $validated['user_id']]);
+
+                        $validated['ms_pic_id'] = $pic->id;
+                    }
+
+                    MsPicIndikator::create([
+                        'ms_indikator_id' => $validated['ms_indikator_id'],
+                        'ms_pic_id' => $validated['ms_pic_id'],
+                        'target' => $validated['target'],
+                        'bulan' => $validated['bulan'] . '-01',
+                    ]);
+                });
+
+                return redirect()->back()->with('success', 'Data indikator PIC berhasil disimpan.');
+            } else {
+                // Validasi data kosong
+                if (!$validated['ms_pic_id'] && !$validated['user_id']) {
+                    return redirect()->back()->with('error', 'Data PIC tidak boleh kosong.');
+                }
+
+                if (!$validated['ms_indikator_id'] && !$validated['nama']) {
+                    return redirect()->back()->with('error', 'Data indikator tidak boleh kosong.');
+                }
+
+                DB::transaction(function () use ($validated) {
+                    // Jika Tambah Indikator
+                    if (!$validated['ms_indikator_id'] || $validated['nama']) {
+                        $indik = MsIndikator::firstOrCreate(['nama' => $validated['nama'], 'type' => 'a']);
+
+                        $validated['ms_indikator_id'] = $indik->id;
+                    } else {
+                        $indik = MsIndikator::findOrFail($validated['ms_indikator_id']);
+
+                    }
+
+                    if ($indik->type != 'a') {
+                        abort(403, 'Indikator tidak valid.');
+                    }
+
+                    // Jika Tambah PIC
+                    if ($validated['user_id'] || !$validated['ms_pic_id']) {
+                        $pic = MsPic::firstOrCreate(['user_id' => $validated['user_id']]);
+
+                        $validated['ms_pic_id'] = $pic->id;
+                    }
+
+                    MsPicIndikator::create([
+                        'ms_indikator_id' => $validated['ms_indikator_id'],
+                        'ms_pic_id' => $validated['ms_pic_id'],
+                        'target' => $validated['target'],
+                        'bulan' => $validated['bulan'] . '-01',
+                    ]);
+                });
+                return redirect()->back()->with('success', 'Data indikator PIC berhasil disimpan.');
+            }
+        } catch (\throwable $e) {
+            // Default pesan
+            $message = 'Terjadi kesalahan pada sistem. Silakan coba lagi.';
+
+            if ($e instanceof \Illuminate\Database\QueryException) {
+                $message = 'Terjadi kesalahan saat menyimpan data ke database.';
+            }
+
+            if ($e instanceof \Illuminate\Database\Eloquent\ModelNotFoundException) {
+                $message = 'Data yang dipilih tidak ditemukan.';
+            }
+
+            if ($e instanceof \Symfony\Component\HttpKernel\Exception\HttpException) {
+                $message = $e->getMessage();
+            }
+
+            return redirect()->back()
+                ->withInput()
+                ->with('error', $message);
+        }
+
+    }
+
+    public function update(Request $request, MsPicIndikator $ms_pic_indiks)
+    {
+        $validated = $request->validate([
+            'type_edit' => 'required|in:a,b',
+            'target' => 'required|numeric|min:0',
+            'bulan' => 'required|date_format:Y-m',
+            'nama' => 'nullable|string|max:255',
+
+            'user_id' => 'nullable|exists:users,id',
+
+            'ms_pic_id' => 'nullable|exists:ms_pics,id',
+
+            'ms_indikator_id' => 'nullable|exists:ms_indikators,id',
+        ]);
+
+        if ($validated['type_edit'] === 'b') {
+            $validated['ms_indikator_id'] = '1';
+
+            DB::transaction(function () use ($validated, $ms_pic_indiks) {
+                // Jika Tambah PIC
+                if ($validated['user_id'] || !$validated['ms_pic_id']) {
+                    $pic = MsPic::firstOrCreate(['user_id' => $validated['user_id']]);
+
+                    $validated['ms_pic_id'] = $pic->id;
+                }
+
+                $ms_pic_indiks->update([
+                    'ms_indikator_id' => $validated['ms_indikator_id'],
+                    'ms_pic_id' => $validated['ms_pic_id'],
+                    'target' => $validated['target'],
+                    'bulan' => $validated['bulan'] . '-01',
+                ]);
+            });
+
+            return redirect()->back()->with('success', 'Data indikator PIC berhasil diperbarui.');
+        } else {
+
+            // Validasi data kosong
+            if (!$validated['ms_pic_id'] && !$validated['user_id']) {
+                return redirect()->back()->with('error', 'Data PIC tidak boleh kosong.');
+            }
+
+            if (!$validated['ms_indikator_id'] && !$validated['nama']) {
+                return redirect()->back()->with('error', 'Data indikator tidak boleh kosong.');
+            }
+
+            DB::transaction(function () use ($validated, $ms_pic_indiks) {
+                // Jika Tambah Indikator
+                if (!$validated['ms_indikator_id'] || $validated['nama']) {
+                    $indik = MsIndikator::firstOrCreate(['nama' => $validated['nama'], 'type_edit' => 'a']);
+
+                    $validated['ms_indikator_id'] = $indik->id;
+                } else {
+                    $indik = MsIndikator::findOrFail($validated['ms_indikator_id']);
+
+                }
+
+                if ($indik->type != 'a') {
+                    abort(403, 'Indikator tidak valid.');
+                }
+
+                // Jika Tambah PIC
+                if ($validated['user_id'] || !$validated['ms_pic_id']) {
+                    $pic = MsPic::firstOrCreate(['user_id' => $validated['user_id']]);
+
+                    $validated['ms_pic_id'] = $pic->id;
+                }
+
+                $ms_pic_indiks->update([
+                    'ms_indikator_id' => $validated['ms_indikator_id'],
+                    'ms_pic_id' => $validated['ms_pic_id'],
+                    'target' => $validated['target'],
+                    'bulan' => $validated['bulan'] . '-01',
+                ]);
+            });
+            return redirect()->back()->with('success', 'Data indikator PIC berhasil diperbarui.');
+        }
+    }
+
+    public function export()
+    {
+        dd("Halaman exports");
+    }
+}
+
+## Model
+
+# 1. Modifikasi pada Model User.php
+Penambahan relasi User.php dengan MsPic.php -> relasi 1 to 1
+
+Rincian:
+Line 118 - 122 {
+    public function ms_pic()
+    {
+        return $this->hasOne(MsPic::class);
+    }
+}
+
+# 2. Penambahan Model
+
+1. Model MsPic.php
+model berelasi dengan model User.php -> relasi 1 to 1
+dan berelasi dengan model MsPicIndikator.php -> relasi 1 to n
+
+Rincian: 
+    class MsPic extends Model
+        {
+            protected $guarded = ['id'];
+
+            protected $fillable = [
+                'user_id',
+            ];
+
+            public function user()
+            {
+                return $this->belongsTo(User::class);
+            }
+
+            public function ms_pic_indikator()
+            {
+                return $this->hasMany(MsPicIndikator::class);
+            }
+        }
+
+2. Model MsIndikator.php
+model berelasi dengan model MsPicIndikator.php -> relasi 1 to n
+
+Rincian:
+    class MsIndikator extends Model
+        {
+            protected $guarded = ['id'];
+
+            protected $fillable = [
+                'nama',
+                'type',
+            ];
+
+            public function ms_pic_indikator()
+            {
+                return $this->hasMany(MsPicIndikator::class);
+            }
+        }
+
+3. Model MsPicIndikator.php
+model berelasi dengan model MsIndikator.php -> relasi 1 to n
+dan berelasi dengan model MsPic -> relasi 1 to n
+
+Rincian:
+    class MsPicIndikator extends Model
+        {
+            protected $guarded = ['id'];
+
+            protected $fillable = [
+                'ms_pic_id',
+                'ms_indikator_id',
+                'target',        
+                'bulan'
+            ];
+
+            public function ms_pic()
+            {
+                return $this->belongsTo(MsPic::class);
+            }
+
+            public function ms_indikator()
+            {
+                return $this->belongsTo(MsIndikator::class);
+            }
+        }
+
+
+## Web.php
+Penambahan Route beberapa route, yaitu:
+Line 264 - 270 {
+    // Penilaian Kepala Produksi Management
+        // --Create
+        Route::post('/penilaian/kepala-produksi/indikator', [PenilaianKepalaController::class, 'create'])->name('indikator.store');
+        // --Edit
+        Route::put('/penilaian/kepala-produksi/indikator/edit/{ms_pic_indiks}', [PenilaianKepalaController::class, 'update'])->name('indikator.update');
+        // --Export
+        Route::get('/penilaian/kepala-produksi/indikator/export', [PenilaianKepalaController::class, 'export'])->name('indikator.export');
+}
+
+## View
+
+# Modifikasi pada view hrd/index.blade.php
+Penambahan beberapa link baru, dengan rincian sebagai berikut:
+Line 69 - 84 {
+    <div class="folder-item">
+        <div class="folder-icon"></div>
+        <div class="folder-name">Penilaian Kepala Produksi</div>
+    </div>
+    <div class="folder-item">
+        <div class="folder-icon"></div>
+        <div class="folder-name">Penilaian Quality Control</div>
+    </div>
+    <div class="folder-item">
+        <div class="folder-icon"></div>
+        <div class="folder-name">Penilaian Truck Mixer</div>
+    </div>
+    <div class="folder-item">
+        <div class="folder-icon"></div>
+        <div class="folder-name">Penilaian DT & KT</div>
+    </div>
+}
+
+# Penambahan View baru nilai_kepala_produksi.blade.php
+
+Lokasi berada pada:
+    views/dashboard/reports/nilai_kepala_produksi.blade.php
+
+
+
+
+
+======================================================================================================================================================
