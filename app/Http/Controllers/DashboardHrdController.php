@@ -2,10 +2,12 @@
 
 namespace App\Http\Controllers;
 
+use App\Exports\PenilaianDtktExportExcel;
 use App\Models\MsIndikator;
 use App\Models\MsPic;
 use App\Models\MsPicIndikator;
 use App\Models\User;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
 use App\Models\Division;
 use App\Models\Employee;
@@ -22,6 +24,7 @@ use App\Models\EmployeeApplicant;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
+use Maatwebsite\Excel\Facades\Excel;
 
 class DashboardHrdController extends Controller
 {
@@ -955,6 +958,182 @@ class DashboardHrdController extends Controller
                 'startDate' => $startDate,
                 'endDate' => $endDate
             ]);
+        } elseif ($path == 'penilaian_dt') {
+
+            $startDate = request('start_date');
+            $endDate = request('end_date');
+
+            if (!$startDate && !$endDate) {
+                $startDate = Carbon::now()->startOfMonth()->format('Y-m-d');
+                $endDate = Carbon::now()->endOfMonth()->format('Y-m-d');
+            }
+
+            $startFirebird = Carbon::parse($startDate)->format('m/d/Y');
+            $endFirebird = Carbon::parse($endDate)->format('m/d/Y');
+
+            $data = DB::connection('firebird')->select("
+            SELECT NIK, (SELECT MK.NAMA FROM MASTERKARYAWAN MK WHERE MK.NIK = A.NIK) AS NAMA, (SELECT MK.BAGIAN FROM MASTERKARYAWAN MK WHERE MK.NIK = A.NIK) AS LOKASI, (SELECT SUM(JUMLAH)
+            FROM ABSENHARIAN AB
+            WHERE AB.NIK = A.NIK
+            AND AB.STATUSKERJA = 'KERJA'
+            AND (AB.TANGGAL BETWEEN ? AND ?)
+            ) AS ABSENSI, SUM(POINRITASI) AS  POINRITASI
+            FROM (
+            SELECT VL.NOPOLISI, VL.NIK, COUNT(*) AS RITASI, VL.UANGJALAN, (VL.UANGJALAN * COUNT(*)) AS TOTALUJ,VL.KODELOKASI AS LOKASI, 
+            VL.KODELOKASIUJ || ' (' || (SELECT LU.POINRITASI  FROM LOKASIUJ LU WHERE LU.KODELOKASIUJ = VL.KODELOKASIUJ)  || ' POIN PER RITASI)' AS LOKASIUJ, 
+            (COUNT(*) * (SELECT LU.POINRITASI  FROM LOKASIUJ LU WHERE LU.KODELOKASIUJ = VL.KODELOKASIUJ) )  AS POINRITASI  
+            FROM VIEWLAPORANPROFITLPM VL 
+            WHERE (VL.TANGGAL  BETWEEN ? AND ?) AND VL.KATEGORI LIKE '%DUMP TRUCK%' 
+            GROUP BY VL.NOPOLISI, VL.NIK, VL.KODELOKASI, VL.KODELOKASIUJ, VL.UANGJALAN 
+            UNION ALL 
+            SELECT TR.NOPOLISI, TR.NIK, SUM(RITASI) AS RITASI, CAST(TR.HARGABBMPERRITASI* TR.BBMPERRITASI AS DOUBLE PRECISION) AS UANGJALAN, 
+            SUM(TR.UANGJALAN) AS TOTALUJ, MDO.KODELOKASI AS LOKASI,'TONGKANG (0.2 POIN PER RITASI)' AS LOKASIUJ, 
+            (SUM(RITASI) * 0.2) AS POINRITASI  
+            FROM MASTERDOPB MDO, TBLRITDOTONGKANG TR, MASTERKENDARAAN MK, KATEGORIKENDARAAN KK 
+            WHERE TR.NOMORDO = MDO.NOMORDO AND MK.NOPOLISI = TR.NOPOLISI AND MK.IDCAT = KK.IDCAT 
+            AND (MDO.TANGGAL BETWEEN ? AND ?) AND UPPER(KK.NAMA) LIKE '%DUMP TRUCK%' 
+            GROUP BY TR.NOPOLISI, TR.NIK,TR.HARGABBMPERRITASI, TR.BBMPERRITASI, MDO.KODELOKASI 
+            UNION ALL 
+            SELECT OI.NOPOLISI, OI.NIK, COUNT(*) AS RITASI, TB.UANGJALAN AS UANGJALAN, (COUNT(*) * TB.UANGJALAN) AS TOTALUJ, 
+            OI.KODELOKASI AS LOKASI, OI.KODELOKASIUJ || ' (' || (SELECT LU.POINRITASI  FROM LOKASIUJ LU WHERE LU.KODELOKASIUJ = OI.KODELOKASIUJ)  
+            || ' POIN PER RITASI)' AS LOKASIUJ, 
+            (COUNT(*) * (SELECT LU.POINRITASI  FROM LOKASIUJ LU WHERE LU.KODELOKASIUJ = OI.KODELOKASIUJ)) AS POINTRITASI 
+            FROM TBLBONUSORDERITEM TB, ORDERITEMNONSTOK OI, MASTERKENDARAAN MK, KATEGORIKENDARAAN KK 
+            WHERE TB.NOMORORDER = OI.NOMORORDER || '-UJ' AND TB.KETERANGAN = 'UANG JALAN SEWA' AND (OI.TANGGAL BETWEEN ? AND ?) 
+            AND MK.IDCAT = KK.IDCAT AND MK.NOPOLISI = OI.NOPOLISI AND UPPER(KK.NAMA) LIKE '%DUMP TRUCK%' 
+            GROUP BY OI.NOPOLISI, OI.NIK, TB.UANGJALAN, OI.KODELOKASI, OI.KODELOKASIUJ 
+            UNION ALL 
+            SELECT OIR.NOPOLISI, OIR.NIK, COUNT(*) AS RITASI, OIR.UANGJALAN, (OIR.UANGJALAN * COUNT(*)) AS TOTALUJ, OIS.KODELOKASI AS LOKASI, 
+            OIR.KODELOKASIUJ || ' (' || (SELECT LU.POINRITASI FROM LOKASIUJ LU WHERE LU.KODELOKASIUJ = OIR.KODELOKASIUJ) || ' POIN PER RITASI)' AS LOKASIUJ, 
+            (COUNT (*) * (SELECT LU.POINRITASI FROM LOKASIUJ LU WHERE LU.KODELOKASIUJ = OIR.KODELOKASIUJ)) AS POINRITASI  
+            FROM ORDERITEMSTOKREF OIR, ORDERITEMSTOK OIS, MASTERKENDARAAN MK, KATEGORIKENDARAAN KK 
+            WHERE OIR.NOMORORDER = OIS.NOMORORDER And MK.IDCAT = KK.IDCAT And MK.NOPOLISI = OIR.NOPOLISI 
+            AND (OIS.TANGGAL BETWEEN ? AND ?) AND UPPER(KK.NAMA) LIKE '%DUMP TRUCK%' 
+            GROUP BY OIR.NOPOLISI, OIR.NIK, OIR.UANGJALAN, OIS.KODELOKASI, OIR.KODELOKASIUJ 
+            UNION ALL 
+            SELECT TK.NOPOLISI, TK.NIK, COUNT(*) AS RITASI,(SELECT PD.HARGA FROM PEMAKAIANBBMDTL PD WHERE PD.NOMORORDER = OI.NOMORORDER) AS UANGJALAN, 
+            TK.BBMRITASI * (SELECT PD.HARGA FROM PEMAKAIANBBMDTL PD WHERE PD.NOMORORDER = OI.NOMORORDER) AS TOTALUJ, OI.KODELOKASI AS LOKASI, 
+            'COR RIGID (0.16 POIN PER RITASI)' AS LOKASIUJ, (COUNT(*) * 0.16) AS POINRITASI 
+            FROM ORDERITEMNONSTOK OI, TIKET TK, MASTERKENDARAAN MK, KATEGORIKENDARAAN KK 
+            WHERE OI.KODEJADWAL = TK.KODEJADWAL And TK.NOPOLISI = MK.NOPOLISI And MK.IDCAT = KK.IDCAT AND TK.KELAS = 'FS 45' 
+            AND (OI.TANGGAL BETWEEN ? AND ?)  AND KK.NAMA LIKE '%DUMP TRUCK%'  
+            GROUP BY TK.NOPOLISI, TK.NIK, TK.BBMRITASI, OI.KODELOKASI, OI.NOMORORDER
+            ) AS A
+            GROUP BY NIK 
+            ORDER BY LOKASI ASC;
+            ", [
+                $startFirebird,
+                $endFirebird,
+                $startFirebird,
+                $endFirebird,
+                $startFirebird,
+                $endFirebird,
+                $startFirebird,
+                $endFirebird,
+                $startFirebird,
+                $endFirebird,
+                $startFirebird,
+                $endFirebird
+            ]);
+
+            return view('dashboard.hrd.reports.laporandtkt', [
+                'title' => "Daftar Penilaian Dump Truck Karyawan",
+                'pageTitle' => "Penilaian Dump Truck",
+                'kategori' => "DT",
+                'bulan' => Carbon::parse($startDate)->translatedFormat('F Y'),
+                // 'bulan' => Carbon::now()->subMonth()->translatedFormat('F Y'),
+                'datas' => $data,
+                'startDate' => $startDate,
+                'endDate' => $endDate
+            ]);
+        } elseif ($path == 'penilaian_kt') {
+
+            $startDate = request('start_date');
+            $endDate = request('end_date');
+
+            if (!$startDate && !$endDate) {
+                $startDate = Carbon::now()->startOfMonth()->format('Y-m-d');
+                $endDate = Carbon::now()->endOfMonth()->format('Y-m-d');
+            }
+
+            $startFirebird = Carbon::parse($startDate)->format('m/d/Y');
+            $endFirebird = Carbon::parse($endDate)->format('m/d/Y');
+
+            $data = DB::connection('firebird')->select("
+            SELECT NIK, (SELECT MK.NAMA FROM MASTERKARYAWAN MK WHERE MK.NIK = A.NIK) AS NAMA, (SELECT MK.BAGIAN FROM MASTERKARYAWAN MK WHERE MK.NIK = A.NIK) AS LOKASI, (SELECT SUM(JUMLAH)
+            FROM ABSENHARIAN AB
+            WHERE AB.NIK = A.NIK
+            AND AB.STATUSKERJA = 'KERJA'
+            AND (AB.TANGGAL BETWEEN ? AND ?)
+            ) AS ABSENSI, SUM(POINRITASI) AS  POINRITASI
+            FROM (
+            SELECT VL.NOPOLISI, VL.NIK, COUNT(*) AS RITASI, VL.UANGJALAN, (VL.UANGJALAN * COUNT(*)) AS TOTALUJ,VL.KODELOKASI AS LOKASI, 
+            VL.KODELOKASIUJ || ' (' || (SELECT LU.POINRITASI  FROM LOKASIUJ LU WHERE LU.KODELOKASIUJ = VL.KODELOKASIUJ)  || ' POIN PER RITASI)' AS LOKASIUJ, 
+            (COUNT(*) * (SELECT LU.POINRITASI  FROM LOKASIUJ LU WHERE LU.KODELOKASIUJ = VL.KODELOKASIUJ) )  AS POINRITASI  
+            FROM VIEWLAPORANPROFITLPM VL 
+            WHERE (VL.TANGGAL  BETWEEN ? AND ?) AND VL.KATEGORI LIKE '%KAPSUL%' 
+            GROUP BY VL.NOPOLISI, VL.NIK, VL.KODELOKASI, VL.KODELOKASIUJ, VL.UANGJALAN 
+            UNION ALL 
+            SELECT TR.NOPOLISI, TR.NIK, SUM(RITASI) AS RITASI, CAST(TR.HARGABBMPERRITASI* TR.BBMPERRITASI AS DOUBLE PRECISION) AS UANGJALAN, 
+            SUM(TR.UANGJALAN) AS TOTALUJ, MDO.KODELOKASI AS LOKASI,'TONGKANG (0.2 POIN PER RITASI)' AS LOKASIUJ, 
+            (SUM(RITASI) * 0.2) AS POINRITASI  
+            FROM MASTERDOPB MDO, TBLRITDOTONGKANG TR, MASTERKENDARAAN MK, KATEGORIKENDARAAN KK 
+            WHERE TR.NOMORDO = MDO.NOMORDO AND MK.NOPOLISI = TR.NOPOLISI AND MK.IDCAT = KK.IDCAT 
+            AND (MDO.TANGGAL BETWEEN ? AND ?) AND UPPER(KK.NAMA) LIKE '%KAPSUL%' 
+            GROUP BY TR.NOPOLISI, TR.NIK,TR.HARGABBMPERRITASI, TR.BBMPERRITASI, MDO.KODELOKASI 
+            UNION ALL 
+            SELECT OI.NOPOLISI, OI.NIK, COUNT(*) AS RITASI, TB.UANGJALAN AS UANGJALAN, (COUNT(*) * TB.UANGJALAN) AS TOTALUJ, 
+            OI.KODELOKASI AS LOKASI, OI.KODELOKASIUJ || ' (' || (SELECT LU.POINRITASI  FROM LOKASIUJ LU WHERE LU.KODELOKASIUJ = OI.KODELOKASIUJ)  
+            || ' POIN PER RITASI)' AS LOKASIUJ, 
+            (COUNT(*) * (SELECT LU.POINRITASI  FROM LOKASIUJ LU WHERE LU.KODELOKASIUJ = OI.KODELOKASIUJ)) AS POINTRITASI 
+            FROM TBLBONUSORDERITEM TB, ORDERITEMNONSTOK OI, MASTERKENDARAAN MK, KATEGORIKENDARAAN KK 
+            WHERE TB.NOMORORDER = OI.NOMORORDER || '-UJ' AND TB.KETERANGAN = 'UANG JALAN SEWA' AND (OI.TANGGAL BETWEEN ? AND ?) 
+            AND MK.IDCAT = KK.IDCAT AND MK.NOPOLISI = OI.NOPOLISI AND UPPER(KK.NAMA) LIKE '%KAPSUL%' 
+            GROUP BY OI.NOPOLISI, OI.NIK, TB.UANGJALAN, OI.KODELOKASI, OI.KODELOKASIUJ 
+            UNION ALL 
+            SELECT OIR.NOPOLISI, OIR.NIK, COUNT(*) AS RITASI, OIR.UANGJALAN, (OIR.UANGJALAN * COUNT(*)) AS TOTALUJ, OIS.KODELOKASI AS LOKASI, 
+            OIR.KODELOKASIUJ || ' (' || (SELECT LU.POINRITASI FROM LOKASIUJ LU WHERE LU.KODELOKASIUJ = OIR.KODELOKASIUJ) || ' POIN PER RITASI)' AS LOKASIUJ, 
+            (COUNT (*) * (SELECT LU.POINRITASI FROM LOKASIUJ LU WHERE LU.KODELOKASIUJ = OIR.KODELOKASIUJ)) AS POINRITASI  
+            FROM ORDERITEMSTOKREF OIR, ORDERITEMSTOK OIS, MASTERKENDARAAN MK, KATEGORIKENDARAAN KK 
+            WHERE OIR.NOMORORDER = OIS.NOMORORDER And MK.IDCAT = KK.IDCAT And MK.NOPOLISI = OIR.NOPOLISI 
+            AND (OIS.TANGGAL BETWEEN ? AND ?) AND UPPER(KK.NAMA) LIKE '%KAPSUL%' 
+            GROUP BY OIR.NOPOLISI, OIR.NIK, OIR.UANGJALAN, OIS.KODELOKASI, OIR.KODELOKASIUJ 
+            UNION ALL 
+            SELECT TK.NOPOLISI, TK.NIK, COUNT(*) AS RITASI,(SELECT PD.HARGA FROM PEMAKAIANBBMDTL PD WHERE PD.NOMORORDER = OI.NOMORORDER) AS UANGJALAN, 
+            TK.BBMRITASI * (SELECT PD.HARGA FROM PEMAKAIANBBMDTL PD WHERE PD.NOMORORDER = OI.NOMORORDER) AS TOTALUJ, OI.KODELOKASI AS LOKASI, 
+            'COR RIGID (0.16 POIN PER RITASI)' AS LOKASIUJ, (COUNT(*) * 0.16) AS POINRITASI 
+            FROM ORDERITEMNONSTOK OI, TIKET TK, MASTERKENDARAAN MK, KATEGORIKENDARAAN KK 
+            WHERE OI.KODEJADWAL = TK.KODEJADWAL And TK.NOPOLISI = MK.NOPOLISI And MK.IDCAT = KK.IDCAT AND TK.KELAS = 'FS 45' 
+            AND (OI.TANGGAL BETWEEN ? AND ?)  AND KK.NAMA LIKE '%KAPSUL%'  
+            GROUP BY TK.NOPOLISI, TK.NIK, TK.BBMRITASI, OI.KODELOKASI, OI.NOMORORDER
+            ) AS A
+            GROUP BY NIK 
+            ORDER BY LOKASI ASC;
+            ", [
+                $startFirebird,
+                $endFirebird,
+                $startFirebird,
+                $endFirebird,
+                $startFirebird,
+                $endFirebird,
+                $startFirebird,
+                $endFirebird,
+                $startFirebird,
+                $endFirebird,
+                $startFirebird,
+                $endFirebird
+            ]);
+
+            return view('dashboard.hrd.reports.laporandtkt', [
+                'title' => "Daftar Penilaian Truk Mixer Karyawan",
+                'pageTitle' => "Penilaian Truk Mixer",
+                'kategori' => "KT",
+                'bulan' => Carbon::parse($startDate)->translatedFormat('F Y'),
+                // 'bulan' => Carbon::now()->subMonth()->translatedFormat('F Y'),
+                'datas' => $data,
+                'startDate' => $startDate,
+                'endDate' => $endDate
+            ]);
         } else {
             abort(404, 'Report not found.');
         }
@@ -1093,4 +1272,346 @@ class DashboardHrdController extends Controller
         ]);
     }
     // End of Report
+
+    // Penilaian DT KT
+    public function reportExcelPenilaianDT()
+    {
+        $startDate = request('start_date');
+        $endDate = request('end_date');
+
+        if (!$startDate && !$endDate) {
+            $startDate = Carbon::now()->startOfMonth()->format('Y-m-d');
+            $endDate = Carbon::now()->endOfMonth()->format('Y-m-d');
+        }
+
+        $startFirebird = Carbon::parse($startDate)->format('m/d/Y');
+        $endFirebird = Carbon::parse($endDate)->format('m/d/Y');
+
+        $data = DB::connection('firebird')->select("
+            SELECT NIK, (SELECT MK.NAMA FROM MASTERKARYAWAN MK WHERE MK.NIK = A.NIK) AS NAMA, (SELECT MK.BAGIAN FROM MASTERKARYAWAN MK WHERE MK.NIK = A.NIK) AS LOKASI, (SELECT SUM(JUMLAH)
+            FROM ABSENHARIAN AB
+            WHERE AB.NIK = A.NIK
+            AND AB.STATUSKERJA = 'KERJA'
+            AND (AB.TANGGAL BETWEEN ? AND ?)
+            ) AS ABSENSI, SUM(POINRITASI) AS  POINRITASI
+            FROM (
+            SELECT VL.NOPOLISI, VL.NIK, COUNT(*) AS RITASI, VL.UANGJALAN, (VL.UANGJALAN * COUNT(*)) AS TOTALUJ,VL.KODELOKASI AS LOKASI, 
+            VL.KODELOKASIUJ || ' (' || (SELECT LU.POINRITASI  FROM LOKASIUJ LU WHERE LU.KODELOKASIUJ = VL.KODELOKASIUJ)  || ' POIN PER RITASI)' AS LOKASIUJ, 
+            (COUNT(*) * (SELECT LU.POINRITASI  FROM LOKASIUJ LU WHERE LU.KODELOKASIUJ = VL.KODELOKASIUJ) )  AS POINRITASI  
+            FROM VIEWLAPORANPROFITLPM VL 
+            WHERE (VL.TANGGAL  BETWEEN ? AND ?) AND VL.KATEGORI LIKE '%DUMP TRUCK%' 
+            GROUP BY VL.NOPOLISI, VL.NIK, VL.KODELOKASI, VL.KODELOKASIUJ, VL.UANGJALAN 
+            UNION ALL 
+            SELECT TR.NOPOLISI, TR.NIK, SUM(RITASI) AS RITASI, CAST(TR.HARGABBMPERRITASI* TR.BBMPERRITASI AS DOUBLE PRECISION) AS UANGJALAN, 
+            SUM(TR.UANGJALAN) AS TOTALUJ, MDO.KODELOKASI AS LOKASI,'TONGKANG (0.2 POIN PER RITASI)' AS LOKASIUJ, 
+            (SUM(RITASI) * 0.2) AS POINRITASI  
+            FROM MASTERDOPB MDO, TBLRITDOTONGKANG TR, MASTERKENDARAAN MK, KATEGORIKENDARAAN KK 
+            WHERE TR.NOMORDO = MDO.NOMORDO AND MK.NOPOLISI = TR.NOPOLISI AND MK.IDCAT = KK.IDCAT 
+            AND (MDO.TANGGAL BETWEEN ? AND ?) AND UPPER(KK.NAMA) LIKE '%DUMP TRUCK%' 
+            GROUP BY TR.NOPOLISI, TR.NIK,TR.HARGABBMPERRITASI, TR.BBMPERRITASI, MDO.KODELOKASI 
+            UNION ALL 
+            SELECT OI.NOPOLISI, OI.NIK, COUNT(*) AS RITASI, TB.UANGJALAN AS UANGJALAN, (COUNT(*) * TB.UANGJALAN) AS TOTALUJ, 
+            OI.KODELOKASI AS LOKASI, OI.KODELOKASIUJ || ' (' || (SELECT LU.POINRITASI  FROM LOKASIUJ LU WHERE LU.KODELOKASIUJ = OI.KODELOKASIUJ)  
+            || ' POIN PER RITASI)' AS LOKASIUJ, 
+            (COUNT(*) * (SELECT LU.POINRITASI  FROM LOKASIUJ LU WHERE LU.KODELOKASIUJ = OI.KODELOKASIUJ)) AS POINTRITASI 
+            FROM TBLBONUSORDERITEM TB, ORDERITEMNONSTOK OI, MASTERKENDARAAN MK, KATEGORIKENDARAAN KK 
+            WHERE TB.NOMORORDER = OI.NOMORORDER || '-UJ' AND TB.KETERANGAN = 'UANG JALAN SEWA' AND (OI.TANGGAL BETWEEN ? AND ?) 
+            AND MK.IDCAT = KK.IDCAT AND MK.NOPOLISI = OI.NOPOLISI AND UPPER(KK.NAMA) LIKE '%DUMP TRUCK%' 
+            GROUP BY OI.NOPOLISI, OI.NIK, TB.UANGJALAN, OI.KODELOKASI, OI.KODELOKASIUJ 
+            UNION ALL 
+            SELECT OIR.NOPOLISI, OIR.NIK, COUNT(*) AS RITASI, OIR.UANGJALAN, (OIR.UANGJALAN * COUNT(*)) AS TOTALUJ, OIS.KODELOKASI AS LOKASI, 
+            OIR.KODELOKASIUJ || ' (' || (SELECT LU.POINRITASI FROM LOKASIUJ LU WHERE LU.KODELOKASIUJ = OIR.KODELOKASIUJ) || ' POIN PER RITASI)' AS LOKASIUJ, 
+            (COUNT (*) * (SELECT LU.POINRITASI FROM LOKASIUJ LU WHERE LU.KODELOKASIUJ = OIR.KODELOKASIUJ)) AS POINRITASI  
+            FROM ORDERITEMSTOKREF OIR, ORDERITEMSTOK OIS, MASTERKENDARAAN MK, KATEGORIKENDARAAN KK 
+            WHERE OIR.NOMORORDER = OIS.NOMORORDER And MK.IDCAT = KK.IDCAT And MK.NOPOLISI = OIR.NOPOLISI 
+            AND (OIS.TANGGAL BETWEEN ? AND ?) AND UPPER(KK.NAMA) LIKE '%DUMP TRUCK%' 
+            GROUP BY OIR.NOPOLISI, OIR.NIK, OIR.UANGJALAN, OIS.KODELOKASI, OIR.KODELOKASIUJ 
+            UNION ALL 
+            SELECT TK.NOPOLISI, TK.NIK, COUNT(*) AS RITASI,(SELECT PD.HARGA FROM PEMAKAIANBBMDTL PD WHERE PD.NOMORORDER = OI.NOMORORDER) AS UANGJALAN, 
+            TK.BBMRITASI * (SELECT PD.HARGA FROM PEMAKAIANBBMDTL PD WHERE PD.NOMORORDER = OI.NOMORORDER) AS TOTALUJ, OI.KODELOKASI AS LOKASI, 
+            'COR RIGID (0.16 POIN PER RITASI)' AS LOKASIUJ, (COUNT(*) * 0.16) AS POINRITASI 
+            FROM ORDERITEMNONSTOK OI, TIKET TK, MASTERKENDARAAN MK, KATEGORIKENDARAAN KK 
+            WHERE OI.KODEJADWAL = TK.KODEJADWAL And TK.NOPOLISI = MK.NOPOLISI And MK.IDCAT = KK.IDCAT AND TK.KELAS = 'FS 45' 
+            AND (OI.TANGGAL BETWEEN ? AND ?)  AND KK.NAMA LIKE '%DUMP TRUCK%'  
+            GROUP BY TK.NOPOLISI, TK.NIK, TK.BBMRITASI, OI.KODELOKASI, OI.NOMORORDER
+            ) AS A
+            GROUP BY NIK 
+            ORDER BY LOKASI ASC;
+            ", [
+            $startFirebird,
+            $endFirebird,
+            $startFirebird,
+            $endFirebird,
+            $startFirebird,
+            $endFirebird,
+            $startFirebird,
+            $endFirebird,
+            $startFirebird,
+            $endFirebird,
+            $startFirebird,
+            $endFirebird
+        ]);
+
+        return Excel::download(
+            new PenilaianDtktExportExcel($data),
+            'penilaian-dt.xlsx'
+        );
+    }
+
+    public function reportExcelPenilaianKT()
+    {
+        $startDate = request('start_date');
+        $endDate = request('end_date');
+
+        if (!$startDate && !$endDate) {
+            $startDate = Carbon::now()->startOfMonth()->format('Y-m-d');
+            $endDate = Carbon::now()->endOfMonth()->format('Y-m-d');
+        }
+
+        $startFirebird = Carbon::parse($startDate)->format('m/d/Y');
+        $endFirebird = Carbon::parse($endDate)->format('m/d/Y');
+
+        $data = DB::connection('firebird')->select("
+            SELECT NIK, (SELECT MK.NAMA FROM MASTERKARYAWAN MK WHERE MK.NIK = A.NIK) AS NAMA, (SELECT MK.BAGIAN FROM MASTERKARYAWAN MK WHERE MK.NIK = A.NIK) AS LOKASI, (SELECT SUM(JUMLAH)
+            FROM ABSENHARIAN AB
+            WHERE AB.NIK = A.NIK
+            AND AB.STATUSKERJA = 'KERJA'
+            AND (AB.TANGGAL BETWEEN ? AND ?)
+            ) AS ABSENSI, SUM(POINRITASI) AS  POINRITASI
+            FROM (
+            SELECT VL.NOPOLISI, VL.NIK, COUNT(*) AS RITASI, VL.UANGJALAN, (VL.UANGJALAN * COUNT(*)) AS TOTALUJ,VL.KODELOKASI AS LOKASI, 
+            VL.KODELOKASIUJ || ' (' || (SELECT LU.POINRITASI  FROM LOKASIUJ LU WHERE LU.KODELOKASIUJ = VL.KODELOKASIUJ)  || ' POIN PER RITASI)' AS LOKASIUJ, 
+            (COUNT(*) * (SELECT LU.POINRITASI  FROM LOKASIUJ LU WHERE LU.KODELOKASIUJ = VL.KODELOKASIUJ) )  AS POINRITASI  
+            FROM VIEWLAPORANPROFITLPM VL 
+            WHERE (VL.TANGGAL  BETWEEN ? AND ?) AND VL.KATEGORI LIKE '%KAPSUL%' 
+            GROUP BY VL.NOPOLISI, VL.NIK, VL.KODELOKASI, VL.KODELOKASIUJ, VL.UANGJALAN 
+            UNION ALL 
+            SELECT TR.NOPOLISI, TR.NIK, SUM(RITASI) AS RITASI, CAST(TR.HARGABBMPERRITASI* TR.BBMPERRITASI AS DOUBLE PRECISION) AS UANGJALAN, 
+            SUM(TR.UANGJALAN) AS TOTALUJ, MDO.KODELOKASI AS LOKASI,'TONGKANG (0.2 POIN PER RITASI)' AS LOKASIUJ, 
+            (SUM(RITASI) * 0.2) AS POINRITASI  
+            FROM MASTERDOPB MDO, TBLRITDOTONGKANG TR, MASTERKENDARAAN MK, KATEGORIKENDARAAN KK 
+            WHERE TR.NOMORDO = MDO.NOMORDO AND MK.NOPOLISI = TR.NOPOLISI AND MK.IDCAT = KK.IDCAT 
+            AND (MDO.TANGGAL BETWEEN ? AND ?) AND UPPER(KK.NAMA) LIKE '%KAPSUL%' 
+            GROUP BY TR.NOPOLISI, TR.NIK,TR.HARGABBMPERRITASI, TR.BBMPERRITASI, MDO.KODELOKASI 
+            UNION ALL 
+            SELECT OI.NOPOLISI, OI.NIK, COUNT(*) AS RITASI, TB.UANGJALAN AS UANGJALAN, (COUNT(*) * TB.UANGJALAN) AS TOTALUJ, 
+            OI.KODELOKASI AS LOKASI, OI.KODELOKASIUJ || ' (' || (SELECT LU.POINRITASI  FROM LOKASIUJ LU WHERE LU.KODELOKASIUJ = OI.KODELOKASIUJ)  
+            || ' POIN PER RITASI)' AS LOKASIUJ, 
+            (COUNT(*) * (SELECT LU.POINRITASI  FROM LOKASIUJ LU WHERE LU.KODELOKASIUJ = OI.KODELOKASIUJ)) AS POINTRITASI 
+            FROM TBLBONUSORDERITEM TB, ORDERITEMNONSTOK OI, MASTERKENDARAAN MK, KATEGORIKENDARAAN KK 
+            WHERE TB.NOMORORDER = OI.NOMORORDER || '-UJ' AND TB.KETERANGAN = 'UANG JALAN SEWA' AND (OI.TANGGAL BETWEEN ? AND ?) 
+            AND MK.IDCAT = KK.IDCAT AND MK.NOPOLISI = OI.NOPOLISI AND UPPER(KK.NAMA) LIKE '%KAPSUL%' 
+            GROUP BY OI.NOPOLISI, OI.NIK, TB.UANGJALAN, OI.KODELOKASI, OI.KODELOKASIUJ 
+            UNION ALL 
+            SELECT OIR.NOPOLISI, OIR.NIK, COUNT(*) AS RITASI, OIR.UANGJALAN, (OIR.UANGJALAN * COUNT(*)) AS TOTALUJ, OIS.KODELOKASI AS LOKASI, 
+            OIR.KODELOKASIUJ || ' (' || (SELECT LU.POINRITASI FROM LOKASIUJ LU WHERE LU.KODELOKASIUJ = OIR.KODELOKASIUJ) || ' POIN PER RITASI)' AS LOKASIUJ, 
+            (COUNT (*) * (SELECT LU.POINRITASI FROM LOKASIUJ LU WHERE LU.KODELOKASIUJ = OIR.KODELOKASIUJ)) AS POINRITASI  
+            FROM ORDERITEMSTOKREF OIR, ORDERITEMSTOK OIS, MASTERKENDARAAN MK, KATEGORIKENDARAAN KK 
+            WHERE OIR.NOMORORDER = OIS.NOMORORDER And MK.IDCAT = KK.IDCAT And MK.NOPOLISI = OIR.NOPOLISI 
+            AND (OIS.TANGGAL BETWEEN ? AND ?) AND UPPER(KK.NAMA) LIKE '%KAPSUL%' 
+            GROUP BY OIR.NOPOLISI, OIR.NIK, OIR.UANGJALAN, OIS.KODELOKASI, OIR.KODELOKASIUJ 
+            UNION ALL 
+            SELECT TK.NOPOLISI, TK.NIK, COUNT(*) AS RITASI,(SELECT PD.HARGA FROM PEMAKAIANBBMDTL PD WHERE PD.NOMORORDER = OI.NOMORORDER) AS UANGJALAN, 
+            TK.BBMRITASI * (SELECT PD.HARGA FROM PEMAKAIANBBMDTL PD WHERE PD.NOMORORDER = OI.NOMORORDER) AS TOTALUJ, OI.KODELOKASI AS LOKASI, 
+            'COR RIGID (0.16 POIN PER RITASI)' AS LOKASIUJ, (COUNT(*) * 0.16) AS POINRITASI 
+            FROM ORDERITEMNONSTOK OI, TIKET TK, MASTERKENDARAAN MK, KATEGORIKENDARAAN KK 
+            WHERE OI.KODEJADWAL = TK.KODEJADWAL And TK.NOPOLISI = MK.NOPOLISI And MK.IDCAT = KK.IDCAT AND TK.KELAS = 'FS 45' 
+            AND (OI.TANGGAL BETWEEN ? AND ?)  AND KK.NAMA LIKE '%KAPSUL%'  
+            GROUP BY TK.NOPOLISI, TK.NIK, TK.BBMRITASI, OI.KODELOKASI, OI.NOMORORDER
+            ) AS A
+            GROUP BY NIK 
+            ORDER BY LOKASI ASC;
+            ", [
+            $startFirebird,
+            $endFirebird,
+            $startFirebird,
+            $endFirebird,
+            $startFirebird,
+            $endFirebird,
+            $startFirebird,
+            $endFirebird,
+            $startFirebird,
+            $endFirebird,
+            $startFirebird,
+            $endFirebird
+        ]);
+
+        return Excel::download(
+            new PenilaianDtktExportExcel($data),
+            'penilaian-kt.xlsx'
+        );
+    }
+
+    public function reportPdfPenilaianDT()
+    {
+        $startDate = request('start_date');
+        $endDate = request('end_date');
+
+        if (!$startDate && !$endDate) {
+            $startDate = Carbon::now()->startOfMonth()->format('Y-m-d');
+            $endDate = Carbon::now()->endOfMonth()->format('Y-m-d');
+        }
+
+        $startFirebird = Carbon::parse($startDate)->format('m/d/Y');
+        $endFirebird = Carbon::parse($endDate)->format('m/d/Y');
+
+        $data = DB::connection('firebird')->select("
+            SELECT NIK, (SELECT MK.NAMA FROM MASTERKARYAWAN MK WHERE MK.NIK = A.NIK) AS NAMA, (SELECT MK.BAGIAN FROM MASTERKARYAWAN MK WHERE MK.NIK = A.NIK) AS LOKASI, (SELECT SUM(JUMLAH)
+            FROM ABSENHARIAN AB
+            WHERE AB.NIK = A.NIK
+            AND AB.STATUSKERJA = 'KERJA'
+            AND (AB.TANGGAL BETWEEN ? AND ?)
+            ) AS ABSENSI, SUM(POINRITASI) AS  POINRITASI
+            FROM (
+            SELECT VL.NOPOLISI, VL.NIK, COUNT(*) AS RITASI, VL.UANGJALAN, (VL.UANGJALAN * COUNT(*)) AS TOTALUJ,VL.KODELOKASI AS LOKASI, 
+            VL.KODELOKASIUJ || ' (' || (SELECT LU.POINRITASI  FROM LOKASIUJ LU WHERE LU.KODELOKASIUJ = VL.KODELOKASIUJ)  || ' POIN PER RITASI)' AS LOKASIUJ, 
+            (COUNT(*) * (SELECT LU.POINRITASI  FROM LOKASIUJ LU WHERE LU.KODELOKASIUJ = VL.KODELOKASIUJ) )  AS POINRITASI  
+            FROM VIEWLAPORANPROFITLPM VL 
+            WHERE (VL.TANGGAL  BETWEEN ? AND ?) AND VL.KATEGORI LIKE '%DUMP TRUCK%' 
+            GROUP BY VL.NOPOLISI, VL.NIK, VL.KODELOKASI, VL.KODELOKASIUJ, VL.UANGJALAN 
+            UNION ALL 
+            SELECT TR.NOPOLISI, TR.NIK, SUM(RITASI) AS RITASI, CAST(TR.HARGABBMPERRITASI* TR.BBMPERRITASI AS DOUBLE PRECISION) AS UANGJALAN, 
+            SUM(TR.UANGJALAN) AS TOTALUJ, MDO.KODELOKASI AS LOKASI,'TONGKANG (0.2 POIN PER RITASI)' AS LOKASIUJ, 
+            (SUM(RITASI) * 0.2) AS POINRITASI  
+            FROM MASTERDOPB MDO, TBLRITDOTONGKANG TR, MASTERKENDARAAN MK, KATEGORIKENDARAAN KK 
+            WHERE TR.NOMORDO = MDO.NOMORDO AND MK.NOPOLISI = TR.NOPOLISI AND MK.IDCAT = KK.IDCAT 
+            AND (MDO.TANGGAL BETWEEN ? AND ?) AND UPPER(KK.NAMA) LIKE '%DUMP TRUCK%' 
+            GROUP BY TR.NOPOLISI, TR.NIK,TR.HARGABBMPERRITASI, TR.BBMPERRITASI, MDO.KODELOKASI 
+            UNION ALL 
+            SELECT OI.NOPOLISI, OI.NIK, COUNT(*) AS RITASI, TB.UANGJALAN AS UANGJALAN, (COUNT(*) * TB.UANGJALAN) AS TOTALUJ, 
+            OI.KODELOKASI AS LOKASI, OI.KODELOKASIUJ || ' (' || (SELECT LU.POINRITASI  FROM LOKASIUJ LU WHERE LU.KODELOKASIUJ = OI.KODELOKASIUJ)  
+            || ' POIN PER RITASI)' AS LOKASIUJ, 
+            (COUNT(*) * (SELECT LU.POINRITASI  FROM LOKASIUJ LU WHERE LU.KODELOKASIUJ = OI.KODELOKASIUJ)) AS POINTRITASI 
+            FROM TBLBONUSORDERITEM TB, ORDERITEMNONSTOK OI, MASTERKENDARAAN MK, KATEGORIKENDARAAN KK 
+            WHERE TB.NOMORORDER = OI.NOMORORDER || '-UJ' AND TB.KETERANGAN = 'UANG JALAN SEWA' AND (OI.TANGGAL BETWEEN ? AND ?) 
+            AND MK.IDCAT = KK.IDCAT AND MK.NOPOLISI = OI.NOPOLISI AND UPPER(KK.NAMA) LIKE '%DUMP TRUCK%' 
+            GROUP BY OI.NOPOLISI, OI.NIK, TB.UANGJALAN, OI.KODELOKASI, OI.KODELOKASIUJ 
+            UNION ALL 
+            SELECT OIR.NOPOLISI, OIR.NIK, COUNT(*) AS RITASI, OIR.UANGJALAN, (OIR.UANGJALAN * COUNT(*)) AS TOTALUJ, OIS.KODELOKASI AS LOKASI, 
+            OIR.KODELOKASIUJ || ' (' || (SELECT LU.POINRITASI FROM LOKASIUJ LU WHERE LU.KODELOKASIUJ = OIR.KODELOKASIUJ) || ' POIN PER RITASI)' AS LOKASIUJ, 
+            (COUNT (*) * (SELECT LU.POINRITASI FROM LOKASIUJ LU WHERE LU.KODELOKASIUJ = OIR.KODELOKASIUJ)) AS POINRITASI  
+            FROM ORDERITEMSTOKREF OIR, ORDERITEMSTOK OIS, MASTERKENDARAAN MK, KATEGORIKENDARAAN KK 
+            WHERE OIR.NOMORORDER = OIS.NOMORORDER And MK.IDCAT = KK.IDCAT And MK.NOPOLISI = OIR.NOPOLISI 
+            AND (OIS.TANGGAL BETWEEN ? AND ?) AND UPPER(KK.NAMA) LIKE '%DUMP TRUCK%' 
+            GROUP BY OIR.NOPOLISI, OIR.NIK, OIR.UANGJALAN, OIS.KODELOKASI, OIR.KODELOKASIUJ 
+            UNION ALL 
+            SELECT TK.NOPOLISI, TK.NIK, COUNT(*) AS RITASI,(SELECT PD.HARGA FROM PEMAKAIANBBMDTL PD WHERE PD.NOMORORDER = OI.NOMORORDER) AS UANGJALAN, 
+            TK.BBMRITASI * (SELECT PD.HARGA FROM PEMAKAIANBBMDTL PD WHERE PD.NOMORORDER = OI.NOMORORDER) AS TOTALUJ, OI.KODELOKASI AS LOKASI, 
+            'COR RIGID (0.16 POIN PER RITASI)' AS LOKASIUJ, (COUNT(*) * 0.16) AS POINRITASI 
+            FROM ORDERITEMNONSTOK OI, TIKET TK, MASTERKENDARAAN MK, KATEGORIKENDARAAN KK 
+            WHERE OI.KODEJADWAL = TK.KODEJADWAL And TK.NOPOLISI = MK.NOPOLISI And MK.IDCAT = KK.IDCAT AND TK.KELAS = 'FS 45' 
+            AND (OI.TANGGAL BETWEEN ? AND ?)  AND KK.NAMA LIKE '%DUMP TRUCK%'  
+            GROUP BY TK.NOPOLISI, TK.NIK, TK.BBMRITASI, OI.KODELOKASI, OI.NOMORORDER
+            ) AS A
+            GROUP BY NIK 
+            ORDER BY LOKASI ASC;
+            ", [
+            $startFirebird,
+            $endFirebird,
+            $startFirebird,
+            $endFirebird,
+            $startFirebird,
+            $endFirebird,
+            $startFirebird,
+            $endFirebird,
+            $startFirebird,
+            $endFirebird,
+            $startFirebird,
+            $endFirebird
+        ]);
+
+        $pdf = Pdf::loadView('exports.penilaiandtktpdf', [
+            'bulan' => Carbon::parse($startDate)->translatedFormat('F Y'),
+            'datas' => $data
+        ])->setPaper('A4', 'landscape');
+
+        return $pdf->download('laporan-penilaian-dt.pdf');
+    }
+    
+    public function reportPdfPenilaianKT()
+    {
+        $startDate = request('start_date');
+        $endDate = request('end_date');
+
+        if (!$startDate && !$endDate) {
+            $startDate = Carbon::now()->startOfMonth()->format('Y-m-d');
+            $endDate = Carbon::now()->endOfMonth()->format('Y-m-d');
+        }
+
+        $startFirebird = Carbon::parse($startDate)->format('m/d/Y');
+        $endFirebird = Carbon::parse($endDate)->format('m/d/Y');
+
+        $data = DB::connection('firebird')->select("
+            SELECT NIK, (SELECT MK.NAMA FROM MASTERKARYAWAN MK WHERE MK.NIK = A.NIK) AS NAMA, (SELECT MK.BAGIAN FROM MASTERKARYAWAN MK WHERE MK.NIK = A.NIK) AS LOKASI, (SELECT SUM(JUMLAH)
+            FROM ABSENHARIAN AB
+            WHERE AB.NIK = A.NIK
+            AND AB.STATUSKERJA = 'KERJA'
+            AND (AB.TANGGAL BETWEEN ? AND ?)
+            ) AS ABSENSI, SUM(POINRITASI) AS  POINRITASI
+            FROM (
+            SELECT VL.NOPOLISI, VL.NIK, COUNT(*) AS RITASI, VL.UANGJALAN, (VL.UANGJALAN * COUNT(*)) AS TOTALUJ,VL.KODELOKASI AS LOKASI, 
+            VL.KODELOKASIUJ || ' (' || (SELECT LU.POINRITASI  FROM LOKASIUJ LU WHERE LU.KODELOKASIUJ = VL.KODELOKASIUJ)  || ' POIN PER RITASI)' AS LOKASIUJ, 
+            (COUNT(*) * (SELECT LU.POINRITASI  FROM LOKASIUJ LU WHERE LU.KODELOKASIUJ = VL.KODELOKASIUJ) )  AS POINRITASI  
+            FROM VIEWLAPORANPROFITLPM VL 
+            WHERE (VL.TANGGAL  BETWEEN ? AND ?) AND VL.KATEGORI LIKE '%KAPSUL%' 
+            GROUP BY VL.NOPOLISI, VL.NIK, VL.KODELOKASI, VL.KODELOKASIUJ, VL.UANGJALAN 
+            UNION ALL 
+            SELECT TR.NOPOLISI, TR.NIK, SUM(RITASI) AS RITASI, CAST(TR.HARGABBMPERRITASI* TR.BBMPERRITASI AS DOUBLE PRECISION) AS UANGJALAN, 
+            SUM(TR.UANGJALAN) AS TOTALUJ, MDO.KODELOKASI AS LOKASI,'TONGKANG (0.2 POIN PER RITASI)' AS LOKASIUJ, 
+            (SUM(RITASI) * 0.2) AS POINRITASI  
+            FROM MASTERDOPB MDO, TBLRITDOTONGKANG TR, MASTERKENDARAAN MK, KATEGORIKENDARAAN KK 
+            WHERE TR.NOMORDO = MDO.NOMORDO AND MK.NOPOLISI = TR.NOPOLISI AND MK.IDCAT = KK.IDCAT 
+            AND (MDO.TANGGAL BETWEEN ? AND ?) AND UPPER(KK.NAMA) LIKE '%KAPSUL%' 
+            GROUP BY TR.NOPOLISI, TR.NIK,TR.HARGABBMPERRITASI, TR.BBMPERRITASI, MDO.KODELOKASI 
+            UNION ALL 
+            SELECT OI.NOPOLISI, OI.NIK, COUNT(*) AS RITASI, TB.UANGJALAN AS UANGJALAN, (COUNT(*) * TB.UANGJALAN) AS TOTALUJ, 
+            OI.KODELOKASI AS LOKASI, OI.KODELOKASIUJ || ' (' || (SELECT LU.POINRITASI  FROM LOKASIUJ LU WHERE LU.KODELOKASIUJ = OI.KODELOKASIUJ)  
+            || ' POIN PER RITASI)' AS LOKASIUJ, 
+            (COUNT(*) * (SELECT LU.POINRITASI  FROM LOKASIUJ LU WHERE LU.KODELOKASIUJ = OI.KODELOKASIUJ)) AS POINTRITASI 
+            FROM TBLBONUSORDERITEM TB, ORDERITEMNONSTOK OI, MASTERKENDARAAN MK, KATEGORIKENDARAAN KK 
+            WHERE TB.NOMORORDER = OI.NOMORORDER || '-UJ' AND TB.KETERANGAN = 'UANG JALAN SEWA' AND (OI.TANGGAL BETWEEN ? AND ?) 
+            AND MK.IDCAT = KK.IDCAT AND MK.NOPOLISI = OI.NOPOLISI AND UPPER(KK.NAMA) LIKE '%KAPSUL%' 
+            GROUP BY OI.NOPOLISI, OI.NIK, TB.UANGJALAN, OI.KODELOKASI, OI.KODELOKASIUJ 
+            UNION ALL 
+            SELECT OIR.NOPOLISI, OIR.NIK, COUNT(*) AS RITASI, OIR.UANGJALAN, (OIR.UANGJALAN * COUNT(*)) AS TOTALUJ, OIS.KODELOKASI AS LOKASI, 
+            OIR.KODELOKASIUJ || ' (' || (SELECT LU.POINRITASI FROM LOKASIUJ LU WHERE LU.KODELOKASIUJ = OIR.KODELOKASIUJ) || ' POIN PER RITASI)' AS LOKASIUJ, 
+            (COUNT (*) * (SELECT LU.POINRITASI FROM LOKASIUJ LU WHERE LU.KODELOKASIUJ = OIR.KODELOKASIUJ)) AS POINRITASI  
+            FROM ORDERITEMSTOKREF OIR, ORDERITEMSTOK OIS, MASTERKENDARAAN MK, KATEGORIKENDARAAN KK 
+            WHERE OIR.NOMORORDER = OIS.NOMORORDER And MK.IDCAT = KK.IDCAT And MK.NOPOLISI = OIR.NOPOLISI 
+            AND (OIS.TANGGAL BETWEEN ? AND ?) AND UPPER(KK.NAMA) LIKE '%KAPSUL%' 
+            GROUP BY OIR.NOPOLISI, OIR.NIK, OIR.UANGJALAN, OIS.KODELOKASI, OIR.KODELOKASIUJ 
+            UNION ALL 
+            SELECT TK.NOPOLISI, TK.NIK, COUNT(*) AS RITASI,(SELECT PD.HARGA FROM PEMAKAIANBBMDTL PD WHERE PD.NOMORORDER = OI.NOMORORDER) AS UANGJALAN, 
+            TK.BBMRITASI * (SELECT PD.HARGA FROM PEMAKAIANBBMDTL PD WHERE PD.NOMORORDER = OI.NOMORORDER) AS TOTALUJ, OI.KODELOKASI AS LOKASI, 
+            'COR RIGID (0.16 POIN PER RITASI)' AS LOKASIUJ, (COUNT(*) * 0.16) AS POINRITASI 
+            FROM ORDERITEMNONSTOK OI, TIKET TK, MASTERKENDARAAN MK, KATEGORIKENDARAAN KK 
+            WHERE OI.KODEJADWAL = TK.KODEJADWAL And TK.NOPOLISI = MK.NOPOLISI And MK.IDCAT = KK.IDCAT AND TK.KELAS = 'FS 45' 
+            AND (OI.TANGGAL BETWEEN ? AND ?)  AND KK.NAMA LIKE '%KAPSUL%'  
+            GROUP BY TK.NOPOLISI, TK.NIK, TK.BBMRITASI, OI.KODELOKASI, OI.NOMORORDER
+            ) AS A
+            GROUP BY NIK 
+            ORDER BY LOKASI ASC;
+            ", [
+            $startFirebird,
+            $endFirebird,
+            $startFirebird,
+            $endFirebird,
+            $startFirebird,
+            $endFirebird,
+            $startFirebird,
+            $endFirebird,
+            $startFirebird,
+            $endFirebird,
+            $startFirebird,
+            $endFirebird
+        ]);
+
+        $pdf = Pdf::loadView('exports.penilaiandtktpdf', [
+            'bulan' => Carbon::parse($startDate)->translatedFormat('F Y'),
+            'datas' => $data
+        ])->setPaper('A4', 'landscape');
+
+        return $pdf->download('laporan-penilaian-kt.pdf');
+    }
+
 }

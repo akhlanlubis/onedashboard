@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\PenilaianDtKtController;
 use App\Http\Controllers\PenilaianKepalaController;
 use App\Models\Company;
 use App\Models\SubMenu;
@@ -268,6 +269,15 @@ Route::middleware('auth')->group(function () {
         Route::put('/penilaian/kepala-produksi/indikator/edit/{ms_pic_indiks}', [PenilaianKepalaController::class, 'update'])->name('indikator.update');
         // --Export
         Route::get('/penilaian/kepala-produksi/indikator/export', [PenilaianKepalaController::class, 'export'])->name('indikator.export');
+
+        // Penilaian DT
+        Route::get('/penilaian/dt/laporan/excel', [DashboardHrdController::class, 'reportExcelPenilaianDT'])->name('dt.export.excel');
+        Route::get('/penilaian/dt/laporan/pdf', [DashboardHrdController::class, 'reportPdfPenilaianDT'])->name('dt.export.pdf');
+
+
+        // Penilaian KT
+        Route::get('/penilaian/kt/laporan/excel', [DashboardHrdController::class, 'reportExcelPenilaianKT'])->name('kt.export.excel');
+        Route::get('/penilaian/kt/laporan/pdf', [DashboardHrdController::class, 'reportPdfPenilaianKT'])->name('kt.export.pdf');
 
         // Core Module
         Route::get('/{table}', [ContentController::class, 'index']);

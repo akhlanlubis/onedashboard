@@ -80,7 +80,11 @@
             </div>
             <div class="folder-item">
                 <div class="folder-icon"></div>
-                <div class="folder-name">Penilaian DT & KT</div>
+                <div class="folder-name">Penilaian DT</div>
+            </div>
+            <div class="folder-item">
+                <div class="folder-icon"></div>
+                <div class="folder-name">Penilaian KT</div>
             </div>
         </div>
     </div>
