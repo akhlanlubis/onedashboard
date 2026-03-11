@@ -80,7 +80,7 @@
                 @endif
                 <div class="card-body pt-0 mb-3">
                     <form method="GET">
-                        <div class="row g-2 align-items-end">
+                        <div class="row align-items-center">
 
                             <div class="col-md-3">
                                 <label class="form-label">Start Date</label>
@@ -96,6 +96,12 @@
                                 <button class="btn btn-primary w-100">
                                     Filter
                                 </button>
+                            </div>
+
+                            <div class="col-md-2">
+                                <a href="{{ url()->current() }}" class="btn btn-secondary w-100">
+                                    Reset
+                                </a>
                             </div>
 
                             <div class="col-md-2">
@@ -691,49 +697,49 @@
 
             $(userWrapper).addClass('d-none');
 
-            let modeTambahPIC = false;
-            // Tambah PIC
-            $('#btnTambahPic').click(function () {
-                if (!modeTambahPIC) {
-                    picChoices.removeActiveItems();
+            // let modeTambahPIC = false;
+            // // Tambah PIC
+            // $('#btnTambahPic').click(function () {
+            //     if (!modeTambahPIC) {
+            //         picChoices.removeActiveItems();
 
-                    $(picWrapper).addClass('d-none');
-                    $(userWrapper).removeClass('d-none');
+            //         $(picWrapper).addClass('d-none');
+            //         $(userWrapper).removeClass('d-none');
 
-                    $(this).text('x').removeClass('btn-outline-info').addClass('btn-outline-danger');
-                    modeTambahPIC = true;
-                } else {
-                    userChoices.removeActiveItems();
+            //         $(this).text('x').removeClass('btn-outline-info').addClass('btn-outline-danger');
+            //         modeTambahPIC = true;
+            //     } else {
+            //         userChoices.removeActiveItems();
 
-                    $(picWrapper).removeClass('d-none');
-                    $(userWrapper).addClass('d-none');
+            //         $(picWrapper).removeClass('d-none');
+            //         $(userWrapper).addClass('d-none');
 
-                    $(this).text('+').removeClass('btn-outline-danger').addClass('btn-outline-info');
-                    modeTambahPIC = false;
-                }
-            });
+            //         $(this).text('+').removeClass('btn-outline-danger').addClass('btn-outline-info');
+            //         modeTambahPIC = false;
+            //     }
+            // });
 
             // Tambah Indikator
             const inputNama = $('#nama');
-            let modeTambahIndikator = false;
-            $('#btnTambahIndikator').click(function () {
-                if (!modeTambahIndikator) {
-                    indikatorChoices.removeActiveItems();
+            // let modeTambahIndikator = false;
+            // $('#btnTambahIndikator').click(function () {
+            //     if (!modeTambahIndikator) {
+            //         indikatorChoices.removeActiveItems();
 
-                    $(indWrapper).addClass('d-none');
-                    inputNama.removeClass('d-none').focus();
+            //         $(indWrapper).addClass('d-none');
+            //         inputNama.removeClass('d-none').focus();
 
-                    $(this).text('x').removeClass('btn-outline-info').addClass('btn-outline-danger');
-                    modeTambahIndikator = true;
-                } else {
-                    inputNama.val('').addClass('d-none');
+            //         $(this).text('x').removeClass('btn-outline-info').addClass('btn-outline-danger');
+            //         modeTambahIndikator = true;
+            //     } else {
+            //         inputNama.val('').addClass('d-none');
 
-                    $(indWrapper).removeClass('d-none');
+            //         $(indWrapper).removeClass('d-none');
 
-                    $(this).text('+').removeClass('btn-outline-danger').addClass('btn-outline-info');
-                    modeTambahIndikator = false;
-                }
-            });
+            //         $(this).text('+').removeClass('btn-outline-danger').addClass('btn-outline-info');
+            //         modeTambahIndikator = false;
+            //     }
+            // });
 
             // Logic Tipe
             $('#type').on('change', function () {
@@ -785,6 +791,8 @@
             $(userEditWrapper).addClass('d-none');
 
             // Get edit data
+            let globalIndikator = null;
+
             $('.btnEdit').click(function () {
 
                 let id = $(this).data('id');
@@ -793,6 +801,8 @@
                 let indikator = $(this).data('indikator');
                 let target = $(this).data('target');
                 let bulan = $(this).data('bulan');
+
+                globalIndikator = indikator.toString();
 
                 // $('#edit_pic').val(pic).trigger('change');
                 // $('#edit_indikator').val(indikator).trigger('change');
@@ -885,7 +895,7 @@
                     modeTambahIndikatorEdit = false;
                 } else {
                     indikatorEditChoices.enable();
-                    indikatorEditChoices.setChoiceByValue('');
+                    indikatorEditChoices.setChoiceByValue(globalIndikator);
 
                     $('#btnTambahIndikator_edit').show();
                     $('#edit_target').val('').prop('readonly', false);

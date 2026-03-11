@@ -166,16 +166,16 @@
 
                                             $totalScore = $totalScoreAbsensi + $totalScoreRitasi;
 
-                                            if ($totalScore >= 100) {
+                                            if ($totalScore > 100) {
+                                                $grade = 'A+';
+                                            } elseif ($totalScore >= 90) {
                                                 $grade = 'A';
-                                            } elseif ($totalScore >= 85) {
+                                            } elseif ($totalScore >= 80) {
                                                 $grade = 'B';
                                             } elseif ($totalScore >= 70) {
                                                 $grade = 'C';
-                                            } elseif ($totalScore >= 60) {
-                                                $grade = 'D';
                                             } else {
-                                                $grade = 'E';
+                                                $grade = 'D';
                                             }
                                         @endphp
 
